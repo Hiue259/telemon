@@ -8535,6 +8535,11 @@ test_regression_action_pin_flow_style() {
     rc=$?
     assert_eq "1" "$rc" "actions-pinned: doubled single quote does not hide uses"
 
+    printf '%s\n' '- {name: "x uses: y ", uses: evil/action@v1}' > "${dir}/flow.yml"
+    out=$(bash "${SCRIPT_DIR}/scripts/check-actions-pinned.sh" "$dir" 2>&1)
+    rc=$?
+    assert_eq "1" "$rc" "actions-pinned: earlier quoted uses text does not hide real uses"
+
     rm -rf "$dir"
 }
 

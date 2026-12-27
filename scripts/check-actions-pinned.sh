@@ -158,19 +158,23 @@ check_workflow() {
             continue
         fi
 
-        local scan="$trimmed"
+        local scan="$trimmed" offset=0
         while [[ "$scan" =~ $uses_re ]]; do
             local match="${BASH_REMATCH[0]}"
-            local prefix="${scan%%"$match"*}"
+            local prefix_local="${scan%%"$match"*}"
+            local match_start=$((offset + ${#prefix_local}))
+            local prefix="${trimmed:0:match_start}"
             ref="${BASH_REMATCH[2]}"
             scan="${scan#*"$match"}"
+            offset=$((match_start + ${#match}))
             ref="${ref//[[:space:]]/}"
             ref="${ref%]}"
             ref="${ref%,}"
             ref="${ref//\"/}"
             ref="${ref//\'/}"
-            # Ignore text inside a quoted scalar/value position: if the prefix
-            # leaves a quote open, this is not a real YAML key.
+            # Ignore text inside a quoted scalar/value position. Quote state is
+            # always computed from the start of the line so skipping one match
+            # cannot lose the enclosing quote state (#95).
             local _q="" _esc=false _pch _j=0
             while (( _j < ${#prefix} )); do
                 _pch="${prefix:_j:1}"
@@ -195,7 +199,6 @@ check_workflow() {
                         _j=$((_j + 1))
                     fi
                 else
-                    # Single-quoted YAML scalar: '' is a literal quote
                     if [[ "$_pch" == "'" && "${prefix:_j+1:1}" == "'" ]]; then
                         _j=$((_j + 2))
                     elif [[ "$_pch" == "'" ]]; then
@@ -207,7 +210,6 @@ check_workflow() {
                 fi
             done
             [[ -n "$_q" ]] && continue
-            # A uses token inside another scalar's value (no flow delimiter)
             if [[ "$prefix" == *:* && "$prefix" != *","* && "$prefix" != *"{"* && "$prefix" != *"["* ]]; then
                 continue
             fi
