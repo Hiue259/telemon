@@ -42,6 +42,44 @@ load_telemon_env() {
     LOG_FILE="${LOG_FILE:-${SCRIPT_DIR}/telemon.log}"
 }
 
+# Validate an .env file as data before it is restored or sourced.
+# Accepts blank lines, # comments and KEY=VALUE assignments whose value is
+# safely quoted (no expansion or command execution) or a simple bare token.
+# Returns 0 when the file is data-only, 1 otherwise (#94).
+validate_env_data_file() {
+    local file="$1"
+    [[ -f "$file" ]] || return 1
+    local line key val inner
+    while IFS= read -r line || [[ -n "$line" ]]; do
+        # Blank or comment
+        [[ -z "${line//[[:space:]]/}" ]] && continue
+        [[ "$line" =~ ^[[:space:]]*# ]] && continue
+        if [[ ! "$line" =~ ^[[:space:]]*([A-Za-z_][A-Za-z0-9_]*)=(.*)$ ]]; then
+            return 1
+        fi
+        key="${BASH_REMATCH[1]}"
+        val="${BASH_REMATCH[2]}"
+        if [[ "$val" =~ ^\'(.*)\'$ ]]; then
+            inner="${BASH_REMATCH[1]}"
+            [[ "$inner" == *"'"* ]] && return 1
+        elif [[ "$val" =~ ^\"(.*)\"$ ]]; then
+            inner="${BASH_REMATCH[1]}"
+            case "$inner" in
+                *'$'*|*'`'*|*'\\'*) return 1 ;;
+            esac
+            # No control characters inside a value
+            [[ "$inner" =~ [[:cntrl:]] ]] && return 1
+        elif [[ "$val" =~ ^[A-Za-z0-9_./:@%+,-]*$ ]]; then
+            :
+        else
+            return 1
+        fi
+        # key is used only to make the assignment match explicit above
+        : "$key"
+    done < "$file"
+    return 0
+}
+
 # Get current version from git (tags or short hash)
 get_telemon_version() {
     if [[ -d "${SCRIPT_DIR}/.git" ]]; then

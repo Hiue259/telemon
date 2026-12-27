@@ -238,9 +238,11 @@ cmd_restore() {
 
     # Restore files (with symlink protection via atomic move)
     if [[ -f "${backup_path}/.env" ]]; then
-        # Validate syntax before restoring
-        if ! bash -n "${backup_path}/.env" 2>/dev/null; then
-            echo -e "${RED}ERROR: Backup .env has syntax errors — aborting restore${NC}"
+        # Validate syntax and data-only content before restoring (#94):
+        # bash -n only proves shell syntax, so a command line would be
+        # accepted and then run when the live .env is next sourced.
+        if ! bash -n "${backup_path}/.env" 2>/dev/null || ! validate_env_data_file "${backup_path}/.env"; then
+            echo -e "${RED}ERROR: Backup .env is invalid or contains executable shell — aborting restore${NC}"
             exit 1
         fi
         # Backup current config before overwriting
