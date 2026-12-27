@@ -1694,7 +1694,7 @@ check_prediction() {
         # horizon + hysteresis, so a prediction hovering near the boundary
         # does not flap WARNING/OK. (The slope<0 / no-prediction paths above
         # still resolve immediately: a reversed trend is a genuine recovery.)
-        local hysteresis_hours="${PREDICT_HYSTERESIS_HOURS:-0}"
+        local hysteresis_hours="${PREDICT_HYSTERESIS_HOURS:-2}"
         if [[ "$hysteresis_hours" =~ ^[0-9]+$ ]] && [[ "$hysteresis_hours" -gt 0 ]] && [[ "${PREV_STATE[$key]:-OK}" == "WARNING" ]]; then
             local past_deadband
             past_deadband=$(awk -v h="$hours_to_full" -v hz="$horizon_hours" -v hy="$hysteresis_hours" \
@@ -1904,7 +1904,7 @@ check_cpu() {
     
     # Capture top processes if CPU is under stress
     if [[ "${THRESHOLD_STATE:-OK}" == "WARNING" || "${THRESHOLD_STATE:-OK}" == "CRITICAL" ]]; then
-        TOP_PROCESSES_INFO=$(get_top_processes "${TOP_PROCESS_COUNT:-3}" "cpu")
+        TOP_PROCESSES_INFO=$(get_top_processes "${TOP_PROCESS_COUNT:-5}" "cpu")
     fi
 }
 
@@ -2004,7 +2004,7 @@ check_memory() {
 
     # Capture top processes if memory is under stress
     if [[ "${THRESHOLD_STATE:-OK}" == "WARNING" || "${THRESHOLD_STATE:-OK}" == "CRITICAL" ]]; then
-        TOP_PROCESSES_INFO=$(get_top_processes "${TOP_PROCESS_COUNT:-3}" "mem")
+        TOP_PROCESSES_INFO=$(get_top_processes "${TOP_PROCESS_COUNT:-5}" "mem")
     fi
 }
 
