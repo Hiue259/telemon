@@ -7626,20 +7626,26 @@ send_telegram() {
         trap - RETURN
     fi
 
-    local ok
-    ok=$(echo "$response" | python3 -c "import sys,json; print(json.load(sys.stdin).get('ok', False))" 2>/dev/null || echo "False")
+    # Parse the response without requiring python3 (python3 is documented as
+    # optional for Telegram; curl is the only required dependency, #63).
+    local ok="False"
+    if printf '%s' "$response" | tr -d '\n' | grep -Eq '"ok"[[:space:]]*:[[:space:]]*true'; then
+        ok="True"
+    fi
 
     if [[ "$ok" != "True" ]]; then
         # S2: Sanitize error output — never log raw API response (may contain token)
-        local error_desc
-        error_desc=$(echo "$response" | python3 -c "
-import sys, json
-try:
-    data = json.load(sys.stdin)
-    print(data.get('description', 'Unknown error'))
-except Exception:
-    print('Non-JSON response or connection error')
-" 2>/dev/null || echo "Unknown error")
+        local error_desc="Unknown error"
+        local flat_response
+        flat_response=$(printf '%s' "$response" | tr -d '\n')
+        if [[ "$flat_response" =~ \"description\"[[:space:]]*:[[:space:]]*\"([^\"]*)\" ]]; then
+            error_desc="${BASH_REMATCH[1]}"
+        elif [[ -n "$flat_response" ]]; then
+            error_desc="Non-JSON response or connection error"
+        fi
+        if [[ -n "${TELEGRAM_BOT_TOKEN:-}" ]]; then
+            error_desc="${error_desc//$TELEGRAM_BOT_TOKEN/***}"
+        fi
         log "ERROR" "Telegram send failed: ${error_desc}"
         return 1
     fi
