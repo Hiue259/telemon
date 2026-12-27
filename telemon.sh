@@ -697,12 +697,13 @@ validate_thresholds() {
         has_errors=true
     fi
     
-    # Validate ping threshold
-    if ! is_valid_number "${PING_FAIL_THRESHOLD:-3}"; then
+    # Validate ping threshold (zero is not a threshold: it would alert on a
+    # healthy connection or skip pinging entirely, #66)
+    if ! is_valid_number "${PING_FAIL_THRESHOLD:-3}" || [[ "${PING_FAIL_THRESHOLD:-3}" -lt 1 ]]; then
         log "ERROR" "Invalid PING_FAIL_THRESHOLD: '${PING_FAIL_THRESHOLD}' must be a positive integer"
         has_errors=true
     fi
-    if ! is_valid_number "${PING_WARN_FAIL_THRESHOLD:-1}"; then
+    if ! is_valid_number "${PING_WARN_FAIL_THRESHOLD:-1}" || [[ "${PING_WARN_FAIL_THRESHOLD:-1}" -lt 1 ]]; then
         log "ERROR" "Invalid PING_WARN_FAIL_THRESHOLD: '${PING_WARN_FAIL_THRESHOLD}' must be a positive integer"
         has_errors=true
     fi
@@ -2189,6 +2190,10 @@ check_internet() {
         log "WARN" "check_internet: PING_FAIL_THRESHOLD '${fail_threshold}' is not numeric — skipping"
         return
     fi
+    if (( fail_threshold < 1 )); then
+        log "WARN" "check_internet: PING_FAIL_THRESHOLD '${fail_threshold}' must be positive — using 1"
+        fail_threshold=1
+    fi
     
     # Wrap entire ping check in timeout to prevent indefinite hanging
     local fail_count=0
@@ -2223,7 +2228,7 @@ check_internet() {
     # many failed pings are required before the intermittent WARNING fires
     # (default 1 keeps the historical behaviour; raise it on lossy links).
     local warn_fail_min="${PING_WARN_FAIL_THRESHOLD:-1}"
-    if ! is_valid_number "$warn_fail_min"; then
+    if ! is_valid_number "$warn_fail_min" || (( warn_fail_min < 1 )); then
         warn_fail_min=1
     fi
     if (( warn_fail_min > fail_threshold )); then
