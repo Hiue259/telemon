@@ -376,6 +376,30 @@ configure_existing_env() {
         set_env_value "$env_file" "SERVER_LABEL" "$SERVER_LABEL"
         updated=1
     fi
+    if [[ -n "${ENABLE_DOCKER:-}" ]]; then
+        local enable_docker="$ENABLE_DOCKER"
+        if [[ "$enable_docker" == "auto" ]]; then
+            if command -v docker &>/dev/null; then enable_docker="true"; else enable_docker="false"; fi
+        fi
+        set_env_value_plain "$env_file" "ENABLE_DOCKER_CONTAINERS" "$enable_docker"
+        updated=1
+    fi
+    if [[ -n "${ENABLE_PM2:-}" ]]; then
+        local enable_pm2="$ENABLE_PM2"
+        if [[ "$enable_pm2" == "auto" ]]; then
+            if command -v pm2 &>/dev/null && command -v python3 &>/dev/null; then enable_pm2="true"; else enable_pm2="false"; fi
+        fi
+        set_env_value_plain "$env_file" "ENABLE_PM2_PROCESSES" "$enable_pm2"
+        updated=1
+    fi
+    if [[ -n "${ENABLE_SITES:-}" ]]; then
+        set_env_value_plain "$env_file" "ENABLE_SITE_MONITOR" "$ENABLE_SITES"
+        updated=1
+    fi
+    if [[ -n "${SITE_URLS:-}" && "${ENABLE_SITES:-false}" == "true" ]]; then
+        set_env_value "$env_file" "CRITICAL_SITES" "$SITE_URLS"
+        updated=1
+    fi
 
     chmod 600 "$env_file" 2>/dev/null || true
 
