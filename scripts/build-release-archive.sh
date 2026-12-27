@@ -93,3 +93,23 @@ if command -v zip &>/dev/null; then
 else
     echo "WARN: zip not installed — skipping ${pkg_name}.zip" >&2
 fi
+
+# Publish SHA-256 digests next to the archives so a consumer can verify what
+# they downloaded (#75).
+checksum_file="${outdir}/${pkg_name}.sha256"
+: > "$checksum_file"
+for archive in "${pkg_name}.tar.gz" "${pkg_name}.zip"; do
+    [[ -f "${outdir}/${archive}" ]] || continue
+    if command -v sha256sum &>/dev/null; then
+        (cd "$outdir" && sha256sum "$archive") >> "$checksum_file"
+    elif command -v shasum &>/dev/null; then
+        (cd "$outdir" && shasum -a 256 "$archive") >> "$checksum_file"
+    else
+        echo "WARN: no SHA-256 tool found — skipping checksum generation" >&2
+        rm -f "$checksum_file"
+        break
+    fi
+done
+if [[ -s "$checksum_file" ]]; then
+    echo "Built ${checksum_file}"
+fi
