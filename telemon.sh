@@ -7527,42 +7527,58 @@ send_telegram() {
     # we measure the actual message length.
     local orig_len=${#message}
     if [[ ${#message} -gt 4000 ]]; then
-        message="${message:0:4000}"
-        # Close any HTML tags that were cut by truncation to prevent
-        # Telegram "can't parse entities" errors. Walk the text left to
-        # right, maintaining a stack; then close in reverse (LIFO) order.
-        local tag_stack=()
-        local remaining="$message"
-        local tag_re='(</?[a-z]+>)'
-        while [[ "$remaining" =~ $tag_re ]]; do
-            local matched="${BASH_REMATCH[1]}"
-            remaining="${remaining#*"$matched"}"
-            local tag_name
-            if [[ "$matched" == "</"* ]]; then
-                tag_name="${matched:2:${#matched}-3}"
-            else
-                tag_name="${matched:1:${#matched}-2}"
+        # Cut on a safe boundary: never inside an HTML tag or entity, then
+        # close the tags opened before the cut and stay within 4096 chars (#62).
+        local limit=4000
+        local prefix open_closes tag_stack tag_re matched tag_name remaining idx
+        local trunc_note
+        trunc_note=$'\n\n<i>... (truncated, '"${orig_len}"$' chars total)</i>'
+        while true; do
+            prefix="${message:0:limit}"
+
+            # Trim an incomplete tag (a '<' with no later '>')
+            if [[ "$prefix" == *"<"* && "${prefix##*>}" == *"<"* ]]; then
+                prefix="${prefix%<*}"
             fi
-            if [[ "$matched" == "</"* ]]; then
-                # Closing tag: pop matching opening tag if on stack
-                if [[ ${#tag_stack[@]} -gt 0 && "${tag_stack[-1]}" == "$tag_name" ]]; then
-                    unset 'tag_stack[-1]'
+            # Trim an incomplete entity (an '&' with no later ';')
+            if [[ "$prefix" == *"&"* && "${prefix##*;}" == *"&"* ]]; then
+                prefix="${prefix%&*}"
+            fi
+
+            # Close tags opened before the cut (LIFO)
+            tag_stack=()
+            remaining="$prefix"
+            tag_re='(</?[a-zA-Z][a-zA-Z0-9]*>)'
+            while [[ "$remaining" =~ $tag_re ]]; do
+                matched="${BASH_REMATCH[1]}"
+                remaining="${remaining#*"$matched"}"
+                if [[ "$matched" == "</"* ]]; then
+                    tag_name="${matched:2:${#matched}-3}"
+                    if [[ ${#tag_stack[@]} -gt 0 && "${tag_stack[-1]}" == "$tag_name" ]]; then
+                        unset 'tag_stack[-1]'
+                    fi
+                else
+                    tag_name="${matched:1:${#matched}-2}"
+                    tag_stack+=("$tag_name")
                 fi
-            else
-                # Opening tag: push
-                tag_stack+=("$tag_name")
+            done
+            open_closes=""
+            idx=$(( ${#tag_stack[@]} - 1 ))
+            while (( idx >= 0 )); do
+                open_closes+="</${tag_stack[$idx]}>"
+                idx=$(( idx - 1 ))
+            done
+
+            local candidate_len=$(( ${#prefix} + ${#open_closes} + ${#trunc_note} ))
+            if (( candidate_len <= 4096 )); then
+                break
             fi
+            local excess=$(( candidate_len - 4096 ))
+            (( limit > excess + 1 )) || break
+            limit=$(( limit - excess ))
         done
-        # Close all remaining open tags in reverse order
-        local open_closes=""
-        local idx=$(( ${#tag_stack[@]} - 1 ))
-        while (( idx >= 0 )); do
-            open_closes+="</${tag_stack[$idx]}>"
-            idx=$(( idx - 1 ))
-        done
-        local trunc_note=$'\n\n<i>... (truncated, '"${orig_len}"$' chars total)</i>'
-        message="${message}${open_closes}${trunc_note}"
-        log "WARN" "send_telegram: message length ${orig_len} exceeds limit — truncated to 4000 chars"
+        message="${prefix}${open_closes}${trunc_note}"
+        log "WARN" "send_telegram: message length ${orig_len} exceeds limit — truncated to ${#message} chars"
     fi
     local response curl_stderr
     # Use --config with process substitution to keep bot token out of
