@@ -710,8 +710,27 @@ validate_thresholds() {
     
     if [[ "$has_errors" == "true" ]]; then
         log "ERROR" "Configuration validation failed - please fix .env file"
-        # Don't exit, just warn - thresholds have defaults
+        return 1
     fi
+    return 0
+}
+
+# Startup configuration gate (#73): refuse to monitor with missing required
+# credentials or malformed thresholds instead of running with silent fallbacks.
+validate_startup_config() {
+    local ok=true
+    if [[ -z "${TELEGRAM_BOT_TOKEN:-}" || "${TELEGRAM_BOT_TOKEN:-}" == "your-bot-token-here" || "${TELEGRAM_BOT_TOKEN:-}" == "your-bot-token" ]]; then
+        log "ERROR" "FATAL: TELEGRAM_BOT_TOKEN is not configured — set it in ${ENV_FILE}"
+        ok=false
+    fi
+    if [[ -z "${TELEGRAM_CHAT_ID:-}" || "${TELEGRAM_CHAT_ID:-}" == "your-chat-id-here" ]]; then
+        log "ERROR" "FATAL: TELEGRAM_CHAT_ID is not configured — set it in ${ENV_FILE}"
+        ok=false
+    fi
+    if ! validate_thresholds; then
+        ok=false
+    fi
+    [[ "$ok" == "true" ]]
 }
 
 # ---------------------------------------------------------------------------
@@ -6910,7 +6929,14 @@ run_validate() {
     # Threshold validation
     echo ""
     echo "[Thresholds]"
-    validate_thresholds 2>&1 || echo "  All thresholds valid."
+    local threshold_out threshold_rc=0
+    threshold_out=$(validate_thresholds 2>&1) || threshold_rc=$?
+    if [[ -n "$threshold_out" ]]; then
+        printf '%s\n' "$threshold_out"
+    fi
+    if [[ "$threshold_rc" -ne 0 ]]; then
+        errors=$((errors + 1))
+    fi
     
     # Additional parameter validation
     echo ""
@@ -7771,16 +7797,18 @@ main() {
             ;;
     esac
     
-    log "INFO" "--- Monitor run started ---"
-    
     # Check scheduled maintenance windows
     if is_in_maintenance_window; then
         log "INFO" "Scheduled maintenance window active — skipping"
         exit 0
     fi
-    
-    # Validate configuration thresholds
-    validate_thresholds
+
+    # Refuse to start with invalid required configuration (#73)
+    if ! validate_startup_config; then
+        exit 1
+    fi
+
+    log "INFO" "--- Monitor run started ---"
 
     # First-run detection: use fingerprint file to prevent duplicate bootstrap messages
     # State file may be moved/deleted (e.g., migration, cleanup), but fingerprint persists
