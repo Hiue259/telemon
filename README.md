@@ -1027,6 +1027,18 @@ bash uninstall.sh        # Remove cron/systemd, keep config
 bash uninstall.sh --full # Remove everything
 ```
 
+### Rollback
+
+Before updating, a release tag marks the previous version. To roll back a checkout:
+
+```bash
+git checkout v<previous-version>
+bash install.sh --yes
+```
+
+Or restore the configuration backup created by `update.sh` (`bash telemon-admin.sh restore <backup-dir>`).
+Release archives are immutable: the installed files are replaced from the checked-out tag.
+
 `update.sh` refuses to run when tracked files have local modifications: it lists
 them and asks you to commit, stash (`git stash` + `git stash pop`), or discard
 them before updating. It never stashes or discards your changes for you.

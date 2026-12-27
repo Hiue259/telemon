@@ -5,6 +5,57 @@ All notable changes to Telemon will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.1] - 2026-12-28
+
+- Recognize quoted uses keys only when the closing quote is present (#95)
+- Keep quote state from line start when scanning uses values (#95)
+- Track escaped double quotes and doubled single quotes in the pinning gate (#95)
+- Handle quoted hash, block uses values and scalar text in the pinning gate (#95)
+- Harden Telegram JSON parsing and block-scalar handling (#63, #95)
+- Close remaining review gaps in env validation, Telegram parsing and gates (#57, #63, #73, #93, #94, #95)
+- Address review findings and add regression tests (#57, #63, #73, #93, #94, #95)
+- Add a Makefile test target so the project exposes its test command
+- Register the regression command for the shipped issues
+- Rename the local diff line counter so number_chase stays clean
+- Document startup validation and release checksum verification
+- Add functional regression tests for lock, security and SSRF guards (#90, #91, #92)
+- Make the test suite independent of execution order (#89)
+- Make the maintenance weekday assertion and test harness deterministic (#88)
+- Respect scheduled maintenance windows in --digest mode (#87)
+- Audit-log digest alert dispatches (#85)
+- Emit the documented check_run audit record each cycle (#68)
+- Fail startup and --validate on invalid required configuration (#73)
+- Pass DNS dig options as separate arguments (#70)
+- Restore IFS after validating DNS records (#83)
+- Count only the plugins that check_plugins executes in --validate (#84)
+- Validate ODBC checks independently of ENABLE_DATABASE_CHECKS (#67)
+- Reject zero ping thresholds and use a positive runtime minimum (#66)
+- Accept IPv6 PING_TARGET in validation and at runtime (#65)
+- Send first-run warnings once when the digest is enabled (#61)
+- Retry the queued alert at most once per monitoring cycle (#86)
+- Keep buffered warnings when a digest delivery fails (#64)
+- Truncate Telegram messages on safe HTML boundaries (#62)
+- Parse Telegram responses without requiring python3 (#63)
+- Document DB_SQLITE_PATHS without a path containing spaces (#69)
+- Align runtime defaults with the documented configuration (#72)
+- Remove duplicate heartbeat and fleet flags from .env.example (#71)
+- Publish SHA-256 checksums with release archives (#75)
+- Validate the tag revision before publishing release archives (#74)
+- Catch flow-style uses and actions branch refs in the pinning gate (#95)
+- Include lib/common.sh in the documented local checks (#76)
+- Remove a configured custom LOG_FILE on uninstall --full (#82)
+- Resolve build-release-archive outdir against the caller directory (#81)
+- Fix Proxmox discovery counts and guest list suggestion (#59, #60)
+- Make status and validate agree on Telegram token state (#80)
+- Make reset-state honour the flock lock.pid holder (#79)
+- Include lxc_cpu and lock sidecars in state cleanup (#78)
+- Validate a restored .env as data, not just shell syntax (#94)
+- Escape config values written to .env so they stay data (#93)
+- Apply documented Docker, PM2 and site options to an existing .env (#77)
+- Fix cron removal aborting install and uninstall under pipefail (#58)
+- Fix install.sh abort when TELEMON_YES is unset (#57)
+- use real placeholders in the documented examples (telemon #55)
+
 ## [1.3.0] - 2026-11-15
 
 Alert actionability. The production host was sending ~25 Telegram messages a
