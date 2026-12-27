@@ -127,8 +127,8 @@ if [[ "$FULL_UNINSTALL" == true ]]; then
     # lock were removed, leaving nine sidecars plus the drift baseline behind.
     # shellcheck disable=SC2046
     for file in $(get_state_file_variants true true false); do
-        if [[ -f "$file" ]]; then
-            rm -f "$file"
+        if [[ -e "$file" || -L "$file" ]]; then
+            rm -rf "$file"
             echo "  State file removed: $(basename "$file")"
         fi
     done

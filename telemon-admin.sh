@@ -461,8 +461,8 @@ cmd_reset_state() {
     # Remove main state file and all related state variants
     # shellcheck disable=SC2046
     for file in $(get_state_file_variants true true false); do
-        if [[ -f "$file" ]]; then
-            rm -f "$file"
+        if [[ -e "$file" || -L "$file" ]]; then
+            rm -rf "$file"
             echo "  ✓ Removed: $(basename "$file")"
         fi
     done
