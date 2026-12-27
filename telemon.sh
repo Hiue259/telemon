@@ -6612,7 +6612,8 @@ run_validate() {
             fi
             # Validate record format
             local valid_types="A AAAA MX TXT CNAME NS SOA PTR SRV CAA"
-            local IFS=',' record_count=0
+            local record_count=0 saved_ifs="$IFS"
+            IFS=','
             for record in ${DNS_CHECK_RECORDS}; do
                 record_count=$((record_count + 1))
                 local rec_domain="${record%%:*}"
@@ -6638,6 +6639,7 @@ run_validate() {
                     fi
                 fi
             done
+            IFS="$saved_ifs"
             echo "  OK:   ${record_count} DNS record(s) configured"
         fi
     else
