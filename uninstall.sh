@@ -41,8 +41,10 @@ echo ""
 echo "[1/4] Removing cron job..."
 
 if crontab -l 2>/dev/null | grep -qF "$MONITOR_SCRIPT"; then
-    # Remove telemon lines from crontab
-    crontab -l 2>/dev/null | grep -vF "$MONITOR_SCRIPT" | crontab -
+    # Remove telemon lines from crontab. `grep -v` exits 1 when the only line
+    # was ours; under pipefail that failed the whole pipeline and aborted the
+    # uninstall before it cleaned state (#58).
+    { crontab -l 2>/dev/null | grep -vF "$MONITOR_SCRIPT" || true; } | crontab -
     echo "  Cron job removed."
 else
     echo "  No cron job found."

@@ -758,8 +758,9 @@ step_6_setup_cron_legacy() {
                 return 0
             fi
         fi
-        # Remove old entry
-        crontab -l 2>/dev/null | grep -vF "$monitor_script" | crontab -
+        # Remove old entry. `grep -v` exits 1 when the cron job was the only
+        # line; under pipefail that aborted the installer (#58).
+        { crontab -l 2>/dev/null | grep -vF "$monitor_script" || true; } | crontab -
     fi
     
     # Add new cron job
