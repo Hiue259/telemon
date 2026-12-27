@@ -1466,11 +1466,12 @@ check_state_change() {
                     # One actionable message instead of N alert pairs
                     ALERTS+="${FLAP_NOTICE}"
                     emitted=true
-                elif [[ "${ALERT_WARNINGS_VIA_DIGEST:-false}" == "true" && "$new_state" == "WARNING" ]]; then
-                    # Buffered, not sent — flushed hourly at most (GH #49)
+                elif [[ "${ALERT_WARNINGS_VIA_DIGEST:-false}" == "true" && "$new_state" == "WARNING" && "${TELEMON_FIRST_RUN_ACTIVE:-false}" != "true" ]]; then
+                    # Buffered, not sent — flushed hourly at most (GH #49).
+                    # First-run warnings go only in the bootstrap message (#61).
                     warn_digest_add "$key" "$detail" "$now_epoch" \
                         && log "DEBUG" "Warning digest: buffered ${key}"
-                elif [[ "${ALERT_WARNINGS_VIA_DIGEST:-false}" == "true" && "$new_state" == "OK" ]] \
+                elif [[ "${ALERT_WARNINGS_VIA_DIGEST:-false}" == "true" && "$new_state" == "OK" && "${TELEMON_FIRST_RUN_ACTIVE:-false}" != "true" ]] \
                         && warn_digest_remove "$key"; then
                     # Resolved before the flush — this transient never reached
                     # the operator, so stay quiet instead of sending "OK".
@@ -7785,6 +7786,14 @@ main() {
     CURR_STATE=()
     STATE_DETAIL=()
 
+    # Let check_state_change avoid buffering first-run warnings into the
+    # digest: the bootstrap message already carries them (#61).
+    if [[ "$is_first_run" == "true" ]]; then
+        TELEMON_FIRST_RUN_ACTIVE=true
+    else
+        TELEMON_FIRST_RUN_ACTIVE=false
+    fi
+
     # Run all checks (respecting ENABLE_ flags)
     run_all_checks
 
@@ -7885,7 +7894,9 @@ main() {
     fi
 
     # Post-dispatch: buffered warning digest, exports and escalation
-    flush_warning_digest
+    if [[ "$is_first_run" != "true" ]]; then
+        flush_warning_digest
+    fi
     export_prometheus
     export_json_status
     check_escalation
