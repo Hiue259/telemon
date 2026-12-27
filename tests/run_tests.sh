@@ -8092,6 +8092,130 @@ test_regression_warning_digest() {
     rm -rf "$fn_file" "$statedir" "$capture"
 }
 
+test_regression_lock_stale_age_boundary() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
+    echo ""
+    echo "Testing _is_lock_stale boundary behaviour (#90)..."
+
+    local fn_file
+    fn_file=$(mktemp)
+    awk '/^_is_lock_stale\(\) \{/{f=1} f{print} f&&/^\}$/{exit}' "${SCRIPT_DIR}/telemon.sh" > "$fn_file"
+    # shellcheck disable=SC1090
+    source "$fn_file"
+    LOCK_STALE_AGE_SEC=600
+
+    ! _is_lock_stale 600
+    assert_true "lock: age 600 (boundary) is not stale"
+    _is_lock_stale 601
+    assert_true "lock: age 601 is stale"
+    ! _is_lock_stale 0
+    assert_true "lock: age 0 is not stale"
+
+    unset LOCK_STALE_AGE_SEC
+    unset -f _is_lock_stale
+    rm -f "$fn_file"
+}
+
+test_regression_validate_env_security_functional() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
+    echo ""
+    echo "Testing the real validate_env_security guard (#91)..."
+
+    local fn_file out rc
+    fn_file=$(mktemp)
+    awk '/^validate_env_security\(\) \{/{f=1} f{print} f&&/^\}$/{exit}' "${SCRIPT_DIR}/telemon.sh" > "$fn_file"
+    # shellcheck disable=SC1090
+    source "$fn_file"
+
+    STATE_FILE='/tmp/state;id'
+    LOG_FILE='/tmp/telemon-test.log'
+    TELEGRAM_BOT_TOKEN='123:ABC'
+    TELEGRAM_CHAT_ID='42'
+    out=$(validate_env_security 2>&1)
+    rc=$?
+    [[ "$rc" -ne 0 && "$out" == *"STATE_FILE contains dangerous characters"* ]]
+    assert_true "validate_env_security: rejects semicolon in STATE_FILE"
+
+    STATE_FILE='/tmp/state$HOME'
+    out=$(validate_env_security 2>&1)
+    rc=$?
+    [[ "$rc" -ne 0 ]]
+    assert_true "validate_env_security: rejects dollar expansion in STATE_FILE"
+
+    STATE_FILE='/tmp/state-ok'
+    LOG_FILE='/tmp/telemon-ok.log'
+    SMTP_PORT='70000'
+    out=$(validate_env_security 2>&1)
+    rc=$?
+    [[ "$rc" -ne 0 && "$out" == *"SMTP_PORT must be a valid port number"* ]]
+    assert_true "validate_env_security: rejects out-of-range SMTP_PORT"
+
+    unset STATE_FILE LOG_FILE SMTP_PORT TELEGRAM_BOT_TOKEN TELEGRAM_CHAT_ID
+    unset -f validate_env_security
+    rm -f "$fn_file"
+}
+
+test_regression_check_sites_ssrf_guard() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
+    echo ""
+    echo "Testing check_sites SSRF guard functionally (#92)..."
+
+    local fn_file marker capture
+    fn_file=$(mktemp)
+    marker=$(mktemp)
+    capture=$(mktemp)
+    rm -f "$marker"; : > "$capture"
+    awk '/^check_sites\(\) \{/{f=1} f{print} f&&/^\}$/{exit}' "${SCRIPT_DIR}/telemon.sh" > "$fn_file"
+
+    log() { :; }
+    check_state_change() { printf '%s|%s|%s\n' "$1" "$2" "$3" >> "$capture"; }
+    run_with_timeout() { shift; "$@"; }
+    curl() { touch "$marker"; return 1; }
+    date() { echo 1700000000; }
+
+    CRITICAL_SITES="http://127.0.0.1:9/never-contacted"
+    SITE_ALLOW_INTERNAL=false
+    CHECK_TIMEOUT=5
+
+    # shellcheck disable=SC1090
+    source "$fn_file"
+    check_sites
+
+    [[ ! -e "$marker" ]]
+    assert_true "check_sites: internal URL performs no curl request"
+    [[ ! -s "$capture" ]]
+    assert_true "check_sites: internal URL records no state change"
+
+    SITE_ALLOW_INTERNAL=true
+    : > "$capture"
+    CRITICAL_SITES="http://127.0.0.1:9/allowed"
+    check_sites || true
+    [[ -e "$marker" ]]
+    assert_true "check_sites: SITE_ALLOW_INTERNAL=true permits the request"
+
+    unset CRITICAL_SITES SITE_ALLOW_INTERNAL CHECK_TIMEOUT
+    unset -f log check_state_change run_with_timeout curl date check_sites
+    rm -f "$fn_file" "$marker" "$capture"
+}
+
 main() {
     echo "============================================="
     echo " Telemon Test Suite"
@@ -8208,6 +8332,9 @@ main() {
     test_regression_alert_hysteresis
     test_regression_flap_guard
     test_regression_warning_digest
+    test_regression_lock_stale_age_boundary
+    test_regression_validate_env_security_functional
+    test_regression_check_sites_ssrf_guard
 
     # Summary
     echo ""
