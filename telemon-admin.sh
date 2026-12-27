@@ -333,9 +333,10 @@ cmd_status() {
     if [[ -f "$ENV_FILE" ]]; then
         echo -e "  ${GREEN}✓ .env file exists${NC}"
         
-        # Check Telegram credentials
-        if grep -q 'TELEGRAM_BOT_TOKEN="your-bot-token' "$ENV_FILE" 2>/dev/null || \
-           grep -q 'TELEGRAM_BOT_TOKEN=""' "$ENV_FILE" 2>/dev/null; then
+        # Check Telegram credentials from the sourced value, matching validate
+        # and handling missing keys, quotes and placeholders the same way (#80)
+        local tg_token="${TELEGRAM_BOT_TOKEN:-}"
+        if [[ -z "$tg_token" || "$tg_token" == "your-bot-token-here" || "$tg_token" == "your-bot-token" ]]; then
             echo -e "  ${RED}✗ Telegram bot token not configured${NC}"
         else
             echo -e "  ${GREEN}✓ Telegram bot token configured${NC}"
