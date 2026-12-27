@@ -139,7 +139,16 @@ if [[ "$FULL_UNINSTALL" == true ]]; then
         echo "  Drift baseline removed: $(basename "$drift_baseline_dir")"
     fi
     
-    for log in "${SCRIPT_DIR}/telemon.log" "${SCRIPT_DIR}/telemon_cron.log"; do
+    # Remove the configured log plus the default and cron logs, and every
+    # rotated sibling (#82). A relative LOG_FILE is relative to the install
+    # directory, where cron runs telemon.sh from.
+    log_targets=("${LOG_FILE:-}" "${SCRIPT_DIR}/telemon.log" "${SCRIPT_DIR}/telemon_cron.log")
+    seen_logs=" "
+    for log in "${log_targets[@]}"; do
+        [[ -z "$log" ]] && continue
+        [[ "$log" != /* ]] && log="${SCRIPT_DIR}/${log}"
+        case "$seen_logs" in *" ${log} "*) continue ;; esac
+        seen_logs+="${log} "
         if [[ -f "$log" ]]; then
             rm -f "$log"
             # Remove rotated logs too
