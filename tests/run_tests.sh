@@ -2936,14 +2936,16 @@ test_maintenance_windows() {
     ! is_in_maintenance_window_test ""
     assert_true "Maintenance: empty schedule returns false"
     
-    # Test 2: Different day returns false
-    local different_day="Mon 02:00-04:00"
-    local current_day
+    # Test 2: Different day returns false (always run, independent of today's
+    # real weekday, so the assertion count never changes — #88)
+    local current_day different_day
     current_day=$(date '+%a')
-    if [[ "$current_day" != "Mon" ]]; then
-        ! is_in_maintenance_window_test "$different_day"
-        assert_true "Maintenance: different day returns false"
-    fi
+    case "$current_day" in
+        Mon) different_day="Tue 02:00-04:00" ;;
+        *)   different_day="Mon 02:00-04:00" ;;
+    esac
+    ! is_in_maintenance_window_test "$different_day"
+    assert_true "Maintenance: different day returns false"
     
     # Test 3: Same day, outside window returns false
     # Use yesterday's window (which won't match today)
@@ -5011,7 +5013,10 @@ test_regression_ping_warn_threshold() {
     local fn_file capture
     fn_file=$(mktemp)
     capture=$(mktemp)
-    awk '/^check_internet\(\) \{/{f=1} f{print} f&&/^\}$/{exit}' "${SCRIPT_DIR}/telemon.sh" > "$fn_file"
+    {
+        awk '/^is_valid_ping_target\(\) \{/{f=1} f{print} f&&/^\}$/{exit}' "${SCRIPT_DIR}/telemon.sh"
+        awk '/^check_internet\(\) \{/{f=1} f{print} f&&/^\}$/{exit}' "${SCRIPT_DIR}/telemon.sh"
+    } > "$fn_file"
 
     log() { :; }
     is_valid_number() { [[ "$1" =~ ^[0-9]+$ ]]; }
@@ -6420,7 +6425,7 @@ test_regression_env_example_completeness() {
     # Not user configuration: shell/environment context and an internal result
     # variable
     # PROC_STAT_PATH is a test seam (fixture /proc/stat), not configuration
-    local allow="HOME SCRIPT_DIR THRESHOLD_STATE TMPDIR PROC_STAT_PATH"
+    local allow="HOME SCRIPT_DIR THRESHOLD_STATE TMPDIR PROC_STAT_PATH TELEMON_FIRST_RUN_ACTIVE"
     for var in $read_vars; do
         case " $allow " in *" $var "*) continue ;; esac
         if ! grep -qE "^#?[[:space:]]*${var}=" "$root/.env.example"; then
