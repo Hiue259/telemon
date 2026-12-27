@@ -21,54 +21,133 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 WORKFLOWS_DIR="${1:-${SCRIPT_DIR}/../.github/workflows}"
 
+# Strip a YAML comment that starts a line or follows whitespace outside quotes.
+strip_yaml_comment() {
+    local line="$1" out="" quote="" ch i
+    for ((i=0; i<${#line}; i++)); do
+        ch="${line:i:1}"
+        if [[ -z "$quote" ]]; then
+            if [[ "$ch" == "'" || "$ch" == '"' ]]; then
+                quote="$ch"
+                out+="$ch"
+                continue
+            fi
+            if [[ "$ch" == "#" ]]; then
+                if (( i == 0 )) || [[ "${line:i-1:1}" == " " || "${line:i-1:1}" == $'\t' ]]; then
+                    break
+                fi
+            fi
+            out+="$ch"
+        else
+            out+="$ch"
+            if [[ "$quote" == '"' && "$ch" == '\' ]]; then
+                if (( i + 1 < ${#line} )); then
+                    i=$((i + 1))
+                    out+="${line:i:1}"
+                fi
+                continue
+            fi
+            if [[ "$ch" == "$quote" ]]; then
+                quote=""
+            fi
+        fi
+    done
+    printf '%s' "$out"
+}
+
+# Validate one action reference and print UNPINNED when it violates policy.
+check_ref() {
+    local file="$1" line_no="$2" ref="$3"
+    case "$ref" in
+        # Reusable workflows/actions inside this repository
+        ./*) return 0 ;;
+        # Container images are pinned by the workflow author, not a tag we can check
+        docker://*) return 0 ;;
+        # GitHub-maintained actions may use a major version tag or a full SHA
+        actions/*)
+            if [[ "$ref" =~ ^actions/[^@]+@(v[0-9]+|[0-9a-f]{40})$ ]]; then
+                return 0
+            fi
+            ;;
+    esac
+    if [[ ! "$ref" =~ ^[^@]+@[0-9a-f]{40}$ ]]; then
+        printf 'UNPINNED: %s:%s: %s (pin to a 40-character commit SHA)\n' \
+            "$file" "$line_no" "$ref" >&2
+        return 1
+    fi
+    return 0
+}
+
 # Check one workflow file. Prints every offending reference and returns 1 when
 # at least one was found.
 check_workflow() {
     local file="$1"
     local line_no=0
     local line ref failures=0
+    local uses_re='(^|[[:space:]{,\[?-])["'"'"']?uses["'"'"']?[[:space:]]*:[[:space:]]*([^[:space:],}]+)'
+    local uses_only_re='(^|[[:space:]{,\[?-])["'"'"']?uses["'"'"']?[[:space:]]*:[[:space:]]*$'
+    local block_scalar_indent=""
+    local pending_uses=false
+    local pending_line=0
 
-    local uses_re='(^|[[:space:]{,-])["'"'"']?uses["'"'"']?[[:space:]]*:[[:space:]]*([^[:space:],}]+)'
     while IFS= read -r line; do
         line_no=$((line_no + 1))
-        # Strip a YAML comment before looking for uses. A line can hold more
-        # than one reference in flow style, and uses may be indented inside a
-        # flow mapping, a compact sequence, have spaces before the colon, or
-        # quote the key (#95). Skip run: values so embedded text is not read
-        # as a real action reference.
-        line="${line%%#*}"
+
+        # Skip the indented body of a run: | / run: > block scalar
+        if [[ -n "$block_scalar_indent" ]]; then
+            local indent="${line%%[! ]*}"
+            indent=${#indent}
+            if [[ -z "${line//[[:space:]]/}" ]] || (( indent > block_scalar_indent )); then
+                continue
+            fi
+            block_scalar_indent=""
+        fi
+
+        line=$(strip_yaml_comment "$line")
         local trimmed="${line#"${line%%[![:space:]]*}"}"
+        trimmed="${trimmed%"${trimmed##*[![:space:]]}"}"
+        [[ -z "$trimmed" ]] && continue
+
+        # Start of a block scalar value: skip its indented body.
+        if [[ "$trimmed" =~ ^(- )?([A-Za-z0-9_-]+):[[:space:]]*[\|\>][-+]?$ ]]; then
+            local lead="${line%%[! ]*}"
+            block_scalar_indent=${#lead}
+            continue
+        fi
+
+        # Skip shell/command values that might contain the literal text uses:
         case "$trimmed" in
-            run:*) continue ;;
+            run:*|'- run:'*) continue ;;
         esac
-        local scan="$line"
+
+        # A uses key whose value is on the next line
+        if [[ "$trimmed" =~ $uses_only_re ]]; then
+            pending_uses=true
+            pending_line=$line_no
+            continue
+        fi
+        if [[ "$pending_uses" == "true" ]]; then
+            pending_uses=false
+            ref="$trimmed"
+            ref="${ref//[[:space:]]/}"
+            ref="${ref%]}"
+            ref="${ref%,}"
+            ref="${ref//\"/}"
+            ref="${ref//\'/}"
+            check_ref "$file" "$pending_line" "$ref" || failures=$((failures + 1))
+            continue
+        fi
+
+        local scan="$trimmed"
         while [[ "$scan" =~ $uses_re ]]; do
             ref="${BASH_REMATCH[2]}"
             scan="${scan#*"${BASH_REMATCH[0]}"}"
             ref="${ref//[[:space:]]/}"
             ref="${ref%]}"
+            ref="${ref%,}"
             ref="${ref//\"/}"
             ref="${ref//\'/}"
-
-            case "$ref" in
-                # Reusable workflows/actions inside this repository
-                ./*) continue ;;
-                # Container images are pinned by the workflow author, not a tag we can check
-                docker://*) continue ;;
-                # GitHub-maintained actions may use a major version tag or a
-                # full commit SHA, never a mutable branch name (CONTRIBUTING.md)
-                actions/*)
-                    if [[ "$ref" =~ ^actions/[^@]+@(v[0-9]+|[0-9a-f]{40})$ ]]; then
-                        continue
-                    fi
-                    ;;
-            esac
-
-            if [[ ! "$ref" =~ ^[^@]+@[0-9a-f]{40}$ ]]; then
-                printf 'UNPINNED: %s:%s: %s (pin to a 40-character commit SHA)\n' \
-                    "$file" "$line_no" "$ref" >&2
-                failures=$((failures + 1))
-            fi
+            check_ref "$file" "$line_no" "$ref" || failures=$((failures + 1))
         done
     done < "$file"
 

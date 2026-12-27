@@ -8260,6 +8260,14 @@ test_regression_telegram_response_parser() {
     send_telegram "hello"
     assert_eq "1" "$?" "telegram parser: non-JSON body is a failure"
 
+    MOCK_RESPONSE='{not-json "ok": true}'
+    send_telegram "hello"
+    assert_eq "1" "$?" "telegram parser: malformed JSON object is a failure"
+
+    MOCK_RESPONSE='{"ok": false, "result": {"ok": true}}'
+    send_telegram "hello"
+    assert_eq "1" "$?" "telegram parser: nested ok true does not override top-level false"
+
     unset TELEGRAM_BOT_TOKEN TELEGRAM_CHAT_ID LOG_OUT MOCK_RESPONSE
     unset -f python3 log curl send_telegram
     rm -f "$fn_file" "$log_out"
@@ -8302,6 +8310,38 @@ test_regression_install_parse_arguments() {
     parse_arguments --yes
     assert_eq "true" "$YES_MODE" "install parse: --yes turns YES_MODE on"
 
+    # End-to-end local install with TELEMON_YES unset (sandboxed PATH/HOME)
+    if ! PATH="/usr/bin:/bin" command -v logrotate >/dev/null 2>&1; then
+        local work app inst stub_dir
+        work=$(mktemp -d)
+        app="${work}/app"; inst="${work}/inst"; stub_dir="${work}/bin"
+        mkdir -p "$app" "$inst" "$stub_dir" "${work}/home"
+        cp "${SCRIPT_DIR}/install.sh" "${SCRIPT_DIR}/telemon.sh" "${SCRIPT_DIR}/telemon-admin.sh" \
+           "${SCRIPT_DIR}/uninstall.sh" "${SCRIPT_DIR}/update.sh" "${SCRIPT_DIR}/telemon-logrotate.conf" \
+           "${SCRIPT_DIR}/.env.example" "$app/"
+        cp -r "${SCRIPT_DIR}/lib" "$app/lib"
+        cp -r "${SCRIPT_DIR}/checks.d" "$app/checks.d" 2>/dev/null || true
+        cp "${SCRIPT_DIR}/.env.example" "$inst/.env.example"
+        cat > "${stub_dir}/crontab" <<'SH'
+#!/bin/sh
+store="$(dirname "$0")/crontab_store"
+if [ "${1:-}" = "-l" ]; then [ -f "$store" ] || exit 1; cat "$store"
+elif [ "${1:-}" = "-" ]; then cat > "$store"
+else exit 2; fi
+SH
+        printf '#!/bin/sh\nexit 0\n' > "${stub_dir}/systemctl"
+        chmod +x "${stub_dir}/crontab" "${stub_dir}/systemctl" "$app/install.sh"
+        PATH="${stub_dir}:/usr/bin:/bin" HOME="${work}/home" \
+        TELEGRAM_BOT_TOKEN="111:AAA" TELEGRAM_CHAT_ID="42" \
+        TELEMON_SILENT=true TELEMON_SKIP_TEST=true \
+        bash "$app/install.sh" --silent "$inst" > "${work}/install.out" 2>&1
+        local install_rc=$?
+        assert_eq "0" "$install_rc" "install e2e: local install succeeds with TELEMON_YES unset"
+        [[ -f "$inst/.env" && -f "$inst/telemon.sh" ]]
+        assert_true "install e2e: installs telemon.sh and .env"
+        rm -rf "$work"
+    fi
+
     unset TELEMON_YES TELEMON_SILENT TELEMON_SYSTEMD
     unset -f log_warn parse_arguments
     rm -f "$fn_file"
@@ -8343,6 +8383,8 @@ OTHER="keep"
     assert_true "set_env_value: unrelated keys preserved"
     [[ ! -e "$marker" ]]
     assert_true "set_env_value: sourcing the file executes nothing"
+    validate_env_data_file "$env_file"
+    assert_true "set_env_value: output passes the .env data validator"
 
     unset SERVER_LABEL NEW_KEY OTHER
     unset -f log_error set_env_value
@@ -8393,6 +8435,31 @@ test_regression_action_pin_flow_style() {
     rc=$?
     assert_eq "0" "$rc" "actions-pinned: pinned major tag passes"
 
+    printf '%s\n' 'uses:' '  evil/action@v1' > "${dir}/flow.yml"
+    out=$(bash "${SCRIPT_DIR}/scripts/check-actions-pinned.sh" "$dir" 2>&1)
+    rc=$?
+    assert_eq "1" "$rc" "actions-pinned: multiline uses value is parsed"
+
+    printf '%s\n' '[uses: evil/action@v1]' > "${dir}/flow.yml"
+    out=$(bash "${SCRIPT_DIR}/scripts/check-actions-pinned.sh" "$dir" 2>&1)
+    rc=$?
+    assert_eq "1" "$rc" "actions-pinned: flow sequence uses is parsed"
+
+    printf '%s\n' '- {name: "a#b", uses: evil/action@v1}' > "${dir}/flow.yml"
+    out=$(bash "${SCRIPT_DIR}/scripts/check-actions-pinned.sh" "$dir" 2>&1)
+    rc=$?
+    assert_eq "1" "$rc" "actions-pinned: quoted hash does not hide uses"
+
+    printf '%s\n' '- run: echo "uses: evil/action@v1"' > "${dir}/flow.yml"
+    out=$(bash "${SCRIPT_DIR}/scripts/check-actions-pinned.sh" "$dir" 2>&1)
+    rc=$?
+    assert_eq "0" "$rc" "actions-pinned: compact run value is not a reference"
+
+    printf '%s\n' 'run: |' '  echo "uses: evil/action@v1"' > "${dir}/flow.yml"
+    out=$(bash "${SCRIPT_DIR}/scripts/check-actions-pinned.sh" "$dir" 2>&1)
+    rc=$?
+    assert_eq "0" "$rc" "actions-pinned: block scalar text is not a reference"
+
     rm -rf "$dir"
 }
 
@@ -8433,6 +8500,14 @@ test_regression_startup_validation_gate() {
     [[ "$rc" -ne 0 && "$out" == *"TELEGRAM_BOT_TOKEN"* ]]
     assert_true "startup gate: normal run refuses missing credentials"
 
+    # Empty threshold is rejected, and a zero SQLite threshold stays valid
+    sed -i -E 's/^CPU_THRESHOLD_WARN=.*/CPU_THRESHOLD_WARN=/' "$work/.env"
+    sed -i -E 's/^TELEGRAM_BOT_TOKEN=.*/TELEGRAM_BOT_TOKEN="111:AAA"/; s/^TELEGRAM_CHAT_ID=.*/TELEGRAM_CHAT_ID="42"/' "$work/.env"
+    out=$(cd "$work" && timeout 20 bash telemon.sh --validate 2>&1); rc=$?
+    [[ "$rc" -ne 0 ]]
+    assert_true "startup gate: empty threshold is rejected"
+    sed -i -E 's/^CPU_THRESHOLD_WARN=.*/CPU_THRESHOLD_WARN=70/' "$work/.env"
+    sed -i -E 's/^ENABLE_DATABASE_CHECKS=.*/ENABLE_DATABASE_CHECKS=true/; s/^DB_SQLITE_PATHS=.*/DB_SQLITE_PATHS=""/; s/^# *DB_SQLITE_SIZE_THRESHOLD_WARN=0/DB_SQLITE_SIZE_THRESHOLD_WARN=0/' "$work/.env"
     # Wrong-typed ODBC flag is reported by --validate
     sed -i -E 's/^ENABLE_ODBC_CHECKS=.*/ENABLE_ODBC_CHECKS=yes/' "$work/.env"
     out=$(cd "$work" && timeout 20 bash telemon.sh --validate 2>&1) || true
@@ -8489,6 +8564,22 @@ test_regression_env_data_validation() {
     assert_true "env validation: restore refuses a backup .env with a command"
     cmp -s "${dir}/app/.env" "${dir}/live.before"
     assert_true "env validation: refused restore leaves the live .env unchanged"
+
+    # A valid backup restores and preserves all values
+    printf 'TELEGRAM_BOT_TOKEN="222:BBB"\nTELEGRAM_CHAT_ID="99"\nSERVER_LABEL="ok # still value"\n' > "${dir}/backup/.env"
+    out=$(cd "${dir}/app" && printf 'y\n' | timeout 10 bash telemon-admin.sh restore "${dir}/backup" 2>&1); rc=$?
+    [[ "$rc" -eq 0 ]]
+    assert_true "env validation: a valid backup restores"
+    grep -q 'TELEGRAM_BOT_TOKEN="222:BBB"' "${dir}/app/.env"
+    assert_true "env validation: restored values are present"
+
+    # Command substitution is rejected too
+    printf 'TELEGRAM_BOT_TOKEN="111:AAA"\nX=$(touch %s/pwned2)\n' "$dir" > "${dir}/backup/.env"
+    out=$(cd "${dir}/app" && printf 'y\n' | timeout 10 bash telemon-admin.sh restore "${dir}/backup" 2>&1); rc=$?
+    [[ "$rc" -ne 0 ]]
+    assert_true "env validation: restore refuses command substitution"
+    [[ ! -e "${dir}/pwned2" ]]
+    assert_true "env validation: command substitution never executed"
 
     rm -rf "$dir"
 }

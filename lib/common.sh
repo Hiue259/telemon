@@ -31,14 +31,26 @@ load_telemon_env() {
     if [[ -f "$env_file" ]]; then
         if [[ ! -r "$env_file" ]]; then
             echo "WARN: .env exists but is not readable: ${env_file}" >&2
-        elif ! validate_env_data_file "$env_file"; then
-            echo "ERROR: refusing to source unsafe .env (only assignments and comments allowed): ${env_file}" >&2
-            return 1
         else
+            # Snapshot once, validate that snapshot, and source the same bytes
+            # so the file cannot be swapped between validation and execution.
+            local env_snapshot
+            env_snapshot=$(mktemp 2>/dev/null) || env_snapshot=""
+            if [[ -z "$env_snapshot" ]] || ! cp "$env_file" "$env_snapshot" 2>/dev/null; then
+                [[ -n "$env_snapshot" ]] && rm -f "$env_snapshot"
+                echo "ERROR: failed to stage .env for validation: ${env_file}" >&2
+                return 1
+            fi
+            if ! validate_env_data_file "$env_snapshot"; then
+                rm -f "$env_snapshot"
+                echo "ERROR: refusing to source unsafe .env (only assignments and comments allowed): ${env_file}" >&2
+                return 1
+            fi
             # shellcheck source=/dev/null
-            if ! source "$env_file" 2>/dev/null; then
+            if ! source "$env_snapshot" 2>/dev/null; then
                 echo "WARN: Failed to source .env (possible syntax error): ${env_file}" >&2
             fi
+            rm -f "$env_snapshot"
         fi
     fi
     STATE_FILE="${STATE_FILE:-/tmp/telemon_sys_alert_state}"
@@ -52,13 +64,18 @@ load_telemon_env() {
 validate_env_data_file() {
     local file="$1"
     [[ -f "$file" ]] || return 1
-    local line stripped quote ch i key val inner check
+    local line stripped quote ch i j nxt key val inner vm
     while IFS= read -r line || [[ -n "$line" ]]; do
-        line="${line%$'\r'}"
+        # Reject carriage returns and other line-splitting controls outright:
+        # Bash does not treat them like the regex [[:space:]] class, so a CR
+        # before a comment could hide a following shell command.
+        case "$line" in
+            *$'\r'*|*$'\v'*|*$'\f'*) return 1 ;;
+        esac
         [[ -z "${line//[[:space:]]/}" ]] && continue
 
-        # Strip a # comment that starts a line or follows whitespace outside
-        # quotes, respecting quoted values and rejecting embedded quotes.
+        # Strip a # comment that starts a line or follows space/tab outside
+        # quotes, respecting quoted values and backslash escapes in them.
         stripped=""
         quote=""
         for ((i=0; i<${#line}; i++)); do
@@ -70,20 +87,26 @@ validate_env_data_file() {
                     continue
                 fi
                 if [[ "$ch" == "#" ]]; then
-                    if (( i == 0 )) || [[ "${line:i-1:1}" =~ [[:space:]] ]]; then
+                    if (( i == 0 )) || [[ "${line:i-1:1}" == " " || "${line:i-1:1}" == $'\t' ]]; then
                         break
                     fi
                 fi
                 stripped+="$ch"
             else
+                stripped+="$ch"
+                if [[ "$quote" == '"' && "$ch" == '\' ]]; then
+                    if (( i + 1 < ${#line} )); then
+                        i=$((i + 1))
+                        stripped+="${line:i:1}"
+                    fi
+                    continue
+                fi
                 if [[ "$ch" == "$quote" ]]; then
                     quote=""
                 fi
-                stripped+="$ch"
             fi
         done
         [[ -n "$quote" ]] && return 1
-        # Trim trailing whitespace
         stripped="${stripped%"${stripped##*[![:space:]]}"}"
         [[ -z "${stripped//[[:space:]]/}" ]] && continue
 
@@ -99,14 +122,44 @@ validate_env_data_file() {
             [[ "$inner" == *"'"* ]] && return 1
         elif [[ "$val" == \"*\" && ${#val} -ge 2 ]]; then
             inner="${val:1:${#val}-2}"
-            [[ "$inner" == *'"'* ]] && return 1
-            [[ "$inner" == *'`'* || "$inner" == *'\\'* ]] && return 1
-            [[ "$inner" == *'$('* ]] && return 1
-            [[ "$inner" =~ [[:cntrl:]] ]] && return 1
-            # Allow simple variable references such as ${SCRIPT_DIR}; any
-            # other dollar form could expand to a command or arbitrary text.
-            check=$(printf '%s' "$inner" | sed -E 's/\$\{[A-Za-z_][A-Za-z0-9_]*\}//g; s/\$[A-Za-z_][A-Za-z0-9_]*//g')
-            [[ "$check" == *'$'* ]] && return 1
+            # Walk double-quoted content: an unescaped quote closes the value
+            # early; backslash escapes make the next char literal; $ is only
+            # allowed for simple variable references (never command substitution).
+            j=0
+            while (( j < ${#inner} )); do
+                ch="${inner:j:1}"
+                if [[ "$ch" == '\' ]]; then
+                    j=$((j + 2))
+                    continue
+                fi
+                if [[ "$ch" == '"' || "$ch" == '`' ]]; then
+                    return 1
+                fi
+                if [[ "$ch" == '$' ]]; then
+                    nxt="${inner:j+1:1}"
+                    if [[ "$nxt" == '(' ]]; then
+                        return 1
+                    elif [[ "$nxt" == '{' ]]; then
+                        if [[ "${inner:j}" =~ ^\$\{[A-Za-z_][A-Za-z0-9_]*\} ]]; then
+                            vm="${BASH_REMATCH[0]}"
+                            j=$((j + ${#vm}))
+                            continue
+                        fi
+                        return 1
+                    elif [[ "$nxt" =~ [A-Za-z_] ]]; then
+                        if [[ "${inner:j}" =~ ^\$[A-Za-z_][A-Za-z0-9_]* ]]; then
+                            vm="${BASH_REMATCH[0]}"
+                            j=$((j + ${#vm}))
+                            continue
+                        fi
+                        return 1
+                    else
+                        return 1
+                    fi
+                fi
+                [[ "$ch" =~ [[:cntrl:]] ]] && return 1
+                j=$((j + 1))
+            done
         elif [[ "$val" =~ ^[A-Za-z0-9_./:@%+,-]*$ ]]; then
             :
         else

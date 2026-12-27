@@ -527,15 +527,19 @@ cmd_validate() {
     else
         echo -e "${GREEN}✓ .env file exists${NC}"
         
-        # Source it only when it is syntactically valid data-only content
-        if bash -n "$ENV_FILE" 2>/dev/null && validate_env_data_file "$ENV_FILE"; then
+        # Source a validated snapshot so the content checked is the content run
+        local env_snapshot
+        env_snapshot=$(mktemp) || env_snapshot=""
+        if [[ -n "$env_snapshot" ]] && cp "$ENV_FILE" "$env_snapshot" 2>/dev/null \
+           && bash -n "$env_snapshot" 2>/dev/null && validate_env_data_file "$env_snapshot"; then
             # shellcheck source=/dev/null
-            source "$ENV_FILE"
+            source "$env_snapshot"
             echo -e "${GREEN}✓ .env syntax is valid${NC}"
         else
             echo -e "${RED}✗ .env has syntax errors or executable shell content${NC}"
             errors=$((errors + 1))
         fi
+        [[ -n "$env_snapshot" ]] && rm -f "$env_snapshot"
         
         # Check required variables
         if [[ -z "${TELEGRAM_BOT_TOKEN:-}" ]] || \

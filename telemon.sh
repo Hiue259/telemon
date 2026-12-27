@@ -46,14 +46,17 @@ if [[ ! -f "$ENV_FILE" ]]; then
     echo "FATAL: .env not found at ${ENV_FILE}" >&2
     exit 1
 fi
-# SECURITY: .env is sourced as bash code — it is a trust boundary. Refuse any
-# content that is not data-only assignments/comments before sourcing it (#94).
-if ! validate_env_data_file "$ENV_FILE"; then
+# SECURITY: .env is sourced as bash code — it is a trust boundary. Snapshot it,
+# validate the snapshot as data-only content, and source the same bytes (#94).
+ENV_SNAPSHOT=$(mktemp) || { echo "FATAL: could not stage .env for validation" >&2; exit 1; }
+if ! cp "$ENV_FILE" "$ENV_SNAPSHOT" 2>/dev/null || ! validate_env_data_file "$ENV_SNAPSHOT"; then
+    rm -f "$ENV_SNAPSHOT"
     echo "FATAL: .env contains executable shell or unsafe content — refusing to start (${ENV_FILE})" >&2
     exit 1
 fi
 # shellcheck source=/dev/null
-source "$ENV_FILE"
+source "$ENV_SNAPSHOT"
+rm -f "$ENV_SNAPSHOT"
 
 STATE_FILE="${STATE_FILE:-/tmp/telemon_sys_alert_state}"
 
@@ -605,14 +608,14 @@ check_threshold_pair() {
     if ! is_valid_number "$warn"; then
         log "ERROR" "Invalid ${name}_THRESHOLD_WARN: '${warn}' must be a positive integer"
         errors=true
-    elif [[ "$warn" == "0" && "$name" != "PROXMOX_TASK" ]]; then
+    elif [[ "$warn" == "0" && "$name" != "PROXMOX_TASK" && "$name" != "DB_SQLITE_SIZE" ]]; then
         log "ERROR" "Invalid ${name}_THRESHOLD_WARN: '${warn}' must be a positive integer"
         errors=true
     fi
     if ! is_valid_number "$crit"; then
         log "ERROR" "Invalid ${name}_THRESHOLD_CRIT: '${crit}' must be a positive integer"
         errors=true
-    elif [[ "$crit" == "0" ]]; then
+    elif [[ "$crit" == "0" && "$name" != "DB_SQLITE_SIZE" ]]; then
         log "ERROR" "Invalid ${name}_THRESHOLD_CRIT: '${crit}' must be a positive integer"
         errors=true
     fi
@@ -673,12 +676,8 @@ validate_thresholds() {
     [[ "${ENABLE_GPU_CHECK:-false}" == "true" ]] && {
         check_threshold_pair "GPU_TEMP" "${GPU_TEMP_THRESHOLD_WARN-80}" "${GPU_TEMP_THRESHOLD_CRIT-95}" || has_errors=true
         # Intel GPU specific thresholds (log warnings but don't fail - may not be on Intel)
-        if ! check_threshold_pair "GPU_INTEL_UTIL" "${GPU_INTEL_UTIL_THRESHOLD_WARN-80}" "${GPU_INTEL_UTIL_THRESHOLD_CRIT-95}"; then
-            log "WARN" "GPU_INTEL_UTIL thresholds invalid — ignored if not using Intel GPU"
-        fi
-        if ! check_threshold_pair "GPU_INTEL_TEMP" "${GPU_INTEL_TEMP_THRESHOLD_WARN-80}" "${GPU_INTEL_TEMP_THRESHOLD_CRIT-95}"; then
-            log "WARN" "GPU_INTEL_TEMP thresholds invalid — ignored if not using Intel GPU"
-        fi
+        check_threshold_pair "GPU_INTEL_UTIL" "${GPU_INTEL_UTIL_THRESHOLD_WARN-80}" "${GPU_INTEL_UTIL_THRESHOLD_CRIT-95}" || has_errors=true
+        check_threshold_pair "GPU_INTEL_TEMP" "${GPU_INTEL_TEMP_THRESHOLD_WARN-80}" "${GPU_INTEL_TEMP_THRESHOLD_CRIT-95}" || has_errors=true
     }
     [[ "${ENABLE_NETWORK_CHECK:-false}" == "true" ]] && { check_threshold_pair "NETWORK" "${NETWORK_THRESHOLD_WARN-800}" "${NETWORK_THRESHOLD_CRIT-950}" || has_errors=true; }
     [[ "${ENABLE_UPS_CHECK:-false}" == "true" ]] && { check_threshold_pair "UPS" "${UPS_THRESHOLD_WARN-30}" "${UPS_THRESHOLD_CRIT-10}" "true" || has_errors=true; }
@@ -1782,18 +1781,19 @@ check_threshold() {
     local warn_detail="${7:-}"
     local crit_detail="${8:-}"
     
-    # Validate numeric inputs using standardized helper
+    # Validate numeric inputs using standardized helper. Invalid input is
+    # refused rather than silently replaced with a 100 threshold (#73).
     if ! is_valid_number "$value"; then
         log "WARN" "check_threshold: value '${value}' is not numeric for key '${key}'"
-        value=0
+        return 1
     fi
     if ! is_valid_number "$warn"; then
         log "WARN" "check_threshold: warn threshold '${warn}' is not numeric for key '${key}'"
-        warn=100
+        return 1
     fi
     if ! is_valid_number "$crit"; then
         log "WARN" "check_threshold: crit threshold '${crit}' is not numeric for key '${key}'"
-        crit=100
+        return 1
     fi
     
     # Default warn_detail and crit_detail if not provided
@@ -7751,23 +7751,98 @@ send_telegram() {
 
     # Parse the response without requiring python3 (python3 is documented as
     # optional for Telegram; curl is the only required dependency, #63).
-    # Require a JSON object shape so a truncated/non-JSON body carrying the
-    # substring "ok": true is not mistaken for success.
-    local flat_response
+    # Walk the top-level JSON object so malformed bodies and nested "ok"
+    # fields (e.g. {"ok":false,"result":{"ok":true}}) are not mistaken for
+    # success.
+    local flat_response ok="False"
+    local error_desc="Unknown error"
     flat_response=$(printf '%s' "$response" | tr -d '\r\n' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')
-    local ok="False"
-    if [[ "$flat_response" =~ ^\{.*\}$ ]] && [[ "$flat_response" =~ \"ok\"[[:space:]]*:[[:space:]]*true ]]; then
-        ok="True"
+    if [[ "$flat_response" =~ ^\{.*\}$ ]]; then
+        local _json="$flat_response" _len=${#flat_response} _i=1
+        local _key _val _ch _depth _in_str _esc _ok_seen=false _ok_value="" _desc_value="" _valid=true
+        while (( _i < _len - 1 )); do
+            while (( _i < _len - 1 )) && [[ "${_json:_i:1}" == [[:space:]] ]]; do _i=$((_i + 1)); done
+            (( _i >= _len - 1 )) && break
+            _ch="${_json:_i:1}"
+            if [[ "$_ch" == "," ]]; then _i=$((_i + 1)); continue; fi
+            if [[ "$_ch" != '"' ]]; then _valid=false; break; fi
+            _i=$((_i + 1)); _key=""
+            while (( _i < _len - 1 )); do
+                _ch="${_json:_i:1}"
+                if [[ "$_ch" == '\' ]]; then
+                    _key+="$_ch"; _i=$((_i + 1))
+                    (( _i < _len - 1 )) || { _valid=false; break; }
+                    _key+="${_json:_i:1}"; _i=$((_i + 1)); continue
+                fi
+                [[ "$_ch" == '"' ]] && break
+                _key+="$_ch"; _i=$((_i + 1))
+            done
+            [[ "$_valid" == "true" ]] || break
+            (( _i < _len - 1 )) || { _valid=false; break; }
+            _i=$((_i + 1))
+            while (( _i < _len - 1 )) && [[ "${_json:_i:1}" == [[:space:]] ]]; do _i=$((_i + 1)); done
+            [[ "${_json:_i:1}" == ":" ]] || { _valid=false; break; }
+            _i=$((_i + 1))
+            while (( _i < _len - 1 )) && [[ "${_json:_i:1}" == [[:space:]] ]]; do _i=$((_i + 1)); done
+            _ch="${_json:_i:1}"
+            if [[ "$_ch" == '"' ]]; then
+                _i=$((_i + 1)); _val=""
+                while (( _i < _len - 1 )); do
+                    _ch="${_json:_i:1}"
+                    if [[ "$_ch" == '\' ]]; then
+                        _i=$((_i + 1)); (( _i < _len - 1 )) || { _valid=false; break; }
+                        _val+="${_json:_i:1}"; _i=$((_i + 1)); continue
+                    fi
+                    [[ "$_ch" == '"' ]] && break
+                    _val+="$_ch"; _i=$((_i + 1))
+                done
+                [[ "$_valid" == "true" ]] || break
+                (( _i < _len - 1 )) || { _valid=false; break; }
+                _i=$((_i + 1))
+            elif [[ "$_ch" == "{" || "$_ch" == "[" ]]; then
+                _depth=1; _i=$((_i + 1)); _in_str=false; _esc=false
+                while (( _i < _len - 1 )) && (( _depth > 0 )); do
+                    _ch="${_json:_i:1}"
+                    if [[ "$_in_str" == "true" ]]; then
+                        if [[ "$_esc" == "true" ]]; then _esc=false
+                        elif [[ "$_ch" == '\' ]]; then _esc=true
+                        elif [[ "$_ch" == '"' ]]; then _in_str=false
+                        fi
+                    else
+                        case "$_ch" in
+                            '"') _in_str=true ;;
+                            '{'|'[') _depth=$((_depth + 1)) ;;
+                            '}'|']') _depth=$((_depth - 1)) ;;
+                        esac
+                    fi
+                    _i=$((_i + 1))
+                done
+                (( _depth == 0 )) || { _valid=false; break; }
+            else
+                _val=""
+                while (( _i < _len - 1 )); do
+                    _ch="${_json:_i:1}"
+                    [[ "$_ch" == "," || "$_ch" == "}" || "$_ch" == " " || "$_ch" == $'\t' ]] && break
+                    _val+="$_ch"; _i=$((_i + 1))
+                done
+                [[ -n "$_val" ]] || { _valid=false; break; }
+            fi
+            if [[ "$_key" == "ok" ]]; then _ok_seen=true; _ok_value="$_val"; fi
+            if [[ "$_key" == "description" ]]; then _desc_value="$_val"; fi
+        done
+        if [[ "$_valid" == "true" && "$_ok_seen" == "true" && "$_ok_value" == "true" ]]; then
+            ok="True"
+        elif [[ "$_valid" == "true" && "$_ok_seen" == "true" ]]; then
+            error_desc="${_desc_value:-Unknown error}"
+        else
+            error_desc="Non-JSON response or connection error"
+        fi
+    elif [[ -n "$flat_response" ]]; then
+        error_desc="Non-JSON response or connection error"
     fi
 
     if [[ "$ok" != "True" ]]; then
         # S2: Sanitize error output — never log raw API response (may contain token)
-        local error_desc="Unknown error"
-        if [[ "$flat_response" =~ ^\{.*\}$ ]] && [[ "$flat_response" =~ \"description\"[[:space:]]*:[[:space:]]*\"([^\"]*)\" ]]; then
-            error_desc="${BASH_REMATCH[1]}"
-        elif [[ -n "$flat_response" ]]; then
-            error_desc="Non-JSON response or connection error"
-        fi
         if [[ -n "${TELEGRAM_BOT_TOKEN:-}" ]]; then
             error_desc="${error_desc//$TELEGRAM_BOT_TOKEN/***}"
         fi
