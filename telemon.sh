@@ -398,6 +398,14 @@ migrate_state_file() {
             elif cp "$current_state" "$new_state" 2>/dev/null && chmod 600 "$new_state" 2>/dev/null; then
                 log "INFO" "State file auto-migrated from /tmp to persistent location: ${new_state}"
                 log "INFO" "Update STATE_FILE in .env to: STATE_FILE=\"${new_state}\" to prevent re-alerts on reboot"
+                # Carry the sidecars with the main state so a queued alert
+                # or warning buffer is not orphaned by the move.
+                local suffix
+                for suffix in .cooldown .queue .escalation .integrity .net .detail .trend .drift .iowait .cpu_busy .lxc_cpu .flap .flaphold .warndigest; do
+                    if [[ -f "${current_state}${suffix}" && ! -f "${new_state}${suffix}" ]]; then
+                        cp -p "${current_state}${suffix}" "${new_state}${suffix}" 2>/dev/null || true
+                    fi
+                done
                 # Update runtime variable (but not the config file)
                 export STATE_FILE="$new_state"
             fi
@@ -5747,12 +5755,21 @@ send_heartbeat() {
 # If dispatch fails, queue to a file and retry on next cycle
 # ===========================================================================
 ALERT_QUEUE_FILE="${STATE_FILE:-/tmp/telemon_sys_alert_state}.queue"
+# Retry the on-disk queue at most once per process/cycle (#86): main() calls
+# retry_alert_queue and dispatch_with_retry calls it too, which used to deliver
+# a queued alert twice in the same run when the first retry timed out.
+_ALERT_QUEUE_RETRIED=false
 
 # Retry any queued alerts from previous cycles. Called unconditionally at the
 # start of every dispatch phase (and from dispatch_with_retry for bootstrap), so
 # a failed Telegram alert cannot sit undelivered indefinitely just because no
 # NEW alert ever fires afterwards.
 retry_alert_queue() {
+    if [[ "${_ALERT_QUEUE_RETRIED:-false}" == "true" ]]; then
+        return 0
+    fi
+    _ALERT_QUEUE_RETRIED=true
+
     # Export hostname for all dispatchers
     export TELEMON_HOSTNAME
     TELEMON_HOSTNAME="$(hostname)"
