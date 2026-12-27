@@ -36,7 +36,7 @@ Fixes #(issue)
 - [ ] I have made corresponding changes to the documentation
 - [ ] My changes generate no new warnings
 - [ ] I have updated the CHANGELOG.md if applicable
-- [ ] I have tested my changes with `bash -n telemon.sh`
+- [ ] I have tested my changes with `bash -n telemon.sh` (and `bash -n lib/common.sh` when shared helpers change)
 
 ## Screenshots/Logs
 <!-- If applicable, add screenshots or log output to help explain your changes -->
