@@ -1193,55 +1193,63 @@ detect_infrastructure() {
         infra_info+="${GREEN}✓${NC} Proxmox VE detected: $pve_ver"
         infra_info+=$'\n'
 
-        # Discover VMs
+        # Discover VMs. `grep -c` prints 0 and exits 1 when nothing
+        # matches; `|| echo 0` appended a second 0 and broke arithmetic (#59).
+        local vm_ids="" ct_ids=""
         if _cmd_exists qm; then
             local vm_count vm_running vm_stopped
-            vm_count=$(qm list 2>/dev/null | tail -n +2 | wc -l || echo "0")
-            vm_running=$(qm list 2>/dev/null | grep -c "running" || echo "0")
+            vm_count=$(qm list 2>/dev/null | tail -n +2 | wc -l || true)
+            vm_count=$(printf '%s' "$vm_count" | tr -d '[:space:]')
+            [[ "$vm_count" =~ ^[0-9]+$ ]] || vm_count=0
+            vm_running=$(qm list 2>/dev/null | grep -c "running" || true)
+            vm_running=$(printf '%s' "$vm_running" | tr -d '[:space:]')
+            [[ "$vm_running" =~ ^[0-9]+$ ]] || vm_running=0
             vm_stopped=$((vm_count - vm_running))
+            (( vm_stopped < 0 )) && vm_stopped=0
             if [[ "$vm_count" -gt 0 ]]; then
                 infra_info+="  ${GREEN}✓${NC} Virtual machines: $vm_count total ($vm_running running, $vm_stopped stopped)"
                 infra_info+=$'\n'
-
-                # Generate guest list suggestion
-                local vm_ids
-                vm_ids=$(qm list 2>/dev/null | awk 'NR>1 {print "vm:"$1}' | tr '\n' ' ')
-                if [[ -n "$vm_ids" ]]; then
-                    infra_suggestions+="# Proxmox VE guest monitoring"
-                    infra_suggestions+=$'\n'
-                    infra_suggestions+="ENABLE_PROXMOX_GUESTS=true"
-                    infra_suggestions+=$'\n'
-                    infra_suggestions+="CRITICAL_PROXMOX_GUESTS=\"$vm_ids"
-                fi
+                vm_ids=$(qm list 2>/dev/null | awk 'NR>1 {print "vm:"$1}' | tr '\n' ' ' | xargs || true)
             fi
         fi
 
         # Discover LXCs
         if _cmd_exists pct; then
             local ct_count ct_running ct_stopped
-            ct_count=$(pct list 2>/dev/null | tail -n +2 | wc -l || echo "0")
-            ct_running=$(pct list 2>/dev/null | grep -c "running" || echo "0")
+            ct_count=$(pct list 2>/dev/null | tail -n +2 | wc -l || true)
+            ct_count=$(printf '%s' "$ct_count" | tr -d '[:space:]')
+            [[ "$ct_count" =~ ^[0-9]+$ ]] || ct_count=0
+            ct_running=$(pct list 2>/dev/null | grep -c "running" || true)
+            ct_running=$(printf '%s' "$ct_running" | tr -d '[:space:]')
+            [[ "$ct_running" =~ ^[0-9]+$ ]] || ct_running=0
             ct_stopped=$((ct_count - ct_running))
+            (( ct_stopped < 0 )) && ct_stopped=0
             if [[ "$ct_count" -gt 0 ]]; then
                 infra_info+="  ${GREEN}✓${NC} Linux containers: $ct_count total ($ct_running running, $ct_stopped stopped)"
                 infra_info+=$'\n'
-
-                local ct_ids
-                ct_ids=$(pct list 2>/dev/null | awk 'NR>1 {print "ct:"$1}' | tr '\n' ' ')
-                infra_suggestions+=" $ct_ids\""
-                infra_suggestions+=$'\n'
-                # No example CRITICAL_PROXMOX_GUESTS line here: the guest list
-                # above is the one to edit, and repeating the key printed it
-                # twice with two different values (GH #38)
-                infra_suggestions+="# Leave empty to auto-discover all guests, or edit the list above"
-                infra_suggestions+=$'\n\n'
+                ct_ids=$(pct list 2>/dev/null | awk 'NR>1 {print "ct:"$1}' | tr '\n' ' ' | xargs || true)
             fi
+        fi
+
+        # Generate one complete guest list suggestion whether the host has VMs,
+        # containers or both (#60). Previously the closing quote was only added
+        # by the container branch, so VM-only hosts got an unterminated line and
+        # container-only hosts got a stray quote fragment.
+        local guest_ids
+        guest_ids=$(printf '%s %s' "$vm_ids" "$ct_ids" | xargs 2>/dev/null || true)
+        if [[ -n "$guest_ids" ]]; then
+            infra_suggestions+="# Proxmox VE guest monitoring"$'\n'
+            infra_suggestions+="ENABLE_PROXMOX_GUESTS=true"$'\n'
+            infra_suggestions+="CRITICAL_PROXMOX_GUESTS=\"${guest_ids}\""$'\n'
+            infra_suggestions+="# Leave empty to auto-discover all guests, or edit the list above"$'\n\n'
         fi
 
         # Discover storage pools
         if _cmd_exists pvesm; then
             local pool_count
-            pool_count=$(pvesm status 2>/dev/null | tail -n +2 | wc -l || echo "0")
+            pool_count=$(pvesm status 2>/dev/null | tail -n +2 | wc -l || true)
+            pool_count=$(printf '%s' "$pool_count" | tr -d '[:space:]')
+            [[ "$pool_count" =~ ^[0-9]+$ ]] || pool_count=0
             if [[ "$pool_count" -gt 0 ]]; then
                 infra_info+="  ${GREEN}✓${NC} Storage pools: $pool_count"
                 infra_info+=$'\n'
@@ -1285,7 +1293,9 @@ detect_infrastructure() {
     # KVM/QEMU
     if _cmd_exists virsh; then
         local vm_count
-        vm_count=$(virsh list --all 2>/dev/null | grep -c "running" || echo 0)
+        vm_count=$(virsh list --all 2>/dev/null | grep -c "running" || true)
+        vm_count=$(printf '%s' "$vm_count" | tr -d '[:space:]')
+        [[ "$vm_count" =~ ^[0-9]+$ ]] || vm_count=0
         if [[ "$vm_count" -gt 0 ]]; then
             infra_info+="${GREEN}✓${NC} KVM/QEMU virtual machines: $vm_count running"
             infra_info+=$'\n\n'
@@ -1392,7 +1402,9 @@ detect_applications() {
     # CrowdSec
     if _systemd_is_active crowdsec || _cmd_exists cscli; then
         local cs_alerts
-        cs_alerts=$(cscli alerts list 2>/dev/null | grep -c "^\│" 2>/dev/null || echo "?")
+        cs_alerts=$(cscli alerts list 2>/dev/null | grep -c "^\│" 2>/dev/null || true)
+        cs_alerts=$(printf '%s' "${cs_alerts:-}" | tr -d '[:space:]')
+        [[ "$cs_alerts" =~ ^[0-9]+$ ]] || cs_alerts="?"
         app_info+="${GREEN}✓${NC} CrowdSec active (alerts: $cs_alerts)"
         app_info+=$'\n\n'
     fi
