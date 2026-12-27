@@ -2144,6 +2144,24 @@ check_disk() {
 # ===========================================================================
 # CHECK: Internet Connectivity
 # ===========================================================================
+# Validate PING_TARGET: a hostname/IPv4 or an IPv6 literal (optionally in
+# brackets), never shell metacharacters (#65).
+is_valid_ping_target() {
+    local target="$1"
+    [[ -z "$target" ]] && return 1
+    if [[ "$target" =~ ^[a-zA-Z0-9._-]+$ ]]; then
+        return 0
+    fi
+    local bare="$target"
+    if [[ "$bare" == \[*\] ]]; then
+        bare="${bare#[}"
+        bare="${bare%]}"
+    fi
+    [[ "$bare" == *:* ]] || return 1
+    [[ "$bare" =~ ^[0-9a-fA-F:]+$ ]] || return 1
+    expand_ipv6 "$bare" >/dev/null 2>&1
+}
+
 check_internet() {
     if ! command -v ping &>/dev/null; then
         log "WARN" "check_internet: ping not found — skipping (install iputils-ping for internet checks)"
@@ -2155,14 +2173,14 @@ check_internet() {
         return
     fi
     # SECURITY: Validate target is a valid hostname/IP (prevent command injection)
-    if ! is_valid_hostname "$target"; then
+    if ! is_valid_ping_target "$target"; then
         log "WARN" "check_internet: PING_TARGET '${target}' contains invalid characters — skipping"
         return
     fi
-    # Additional validation: reject shell metacharacters
-    if [[ "$target" == *"$"* || "$target" == *";"* ]]; then
-        log "WARN" "check_internet: PING_TARGET '${target}' contains unsafe characters — skipping"
-        return
+    local ping_target="$target"
+    if [[ "$ping_target" == \[*\] ]]; then
+        ping_target="${ping_target#[}"
+        ping_target="${ping_target%]}"
     fi
     # Default to 3 — bare expansion crashed under `set -u` when .env did not
     # define PING_FAIL_THRESHOLD (run died mid-way, all later checks skipped)
@@ -2185,7 +2203,7 @@ check_internet() {
             fi
         done
         echo "$count"
-    ' _ "$target" "$fail_threshold" 2>/dev/null) || ping_result=""
+    ' _ "$ping_target" "$fail_threshold" 2>/dev/null) || ping_result=""
     
     # Validate result is numeric
     if is_valid_number "$ping_result"; then
@@ -7002,7 +7020,7 @@ run_validate() {
         if [[ -z "$pt" ]]; then
             echo "  WARN: PING_TARGET is empty (will default to 8.8.8.8)"
             warnings=$((warnings + 1))
-        elif [[ ! "$pt" =~ ^[a-zA-Z0-9._:-]+$ ]]; then
+        elif ! is_valid_ping_target "$pt"; then
             echo "  FAIL: PING_TARGET '${pt}' contains invalid characters"
             errors=$((errors + 1))
         else
