@@ -8510,6 +8510,21 @@ test_regression_action_pin_flow_style() {
     rc=$?
     assert_eq "0" "$rc" "actions-pinned: explicit block scalar indicator is skipped"
 
+    printf '%s\n' "- {name: don't, desc: 'x # y', uses: evil/action@v1}" > "${dir}/flow.yml"
+    out=$(bash "${SCRIPT_DIR}/scripts/check-actions-pinned.sh" "$dir" 2>&1)
+    rc=$?
+    assert_eq "1" "$rc" "actions-pinned: apostrophe and quoted hash do not hide uses"
+
+    printf '%s\n' '- uses: >-' '    evil/action@v1' > "${dir}/flow.yml"
+    out=$(bash "${SCRIPT_DIR}/scripts/check-actions-pinned.sh" "$dir" 2>&1)
+    rc=$?
+    assert_eq "1" "$rc" "actions-pinned: uses block scalar value is checked"
+
+    printf '%s\n' '- name: "uses: evil/action@v1"' > "${dir}/flow.yml"
+    out=$(bash "${SCRIPT_DIR}/scripts/check-actions-pinned.sh" "$dir" 2>&1)
+    rc=$?
+    assert_eq "0" "$rc" "actions-pinned: uses text inside a scalar value is ignored"
+
     rm -rf "$dir"
 }
 

@@ -27,10 +27,14 @@ strip_yaml_comment() {
     for ((i=0; i<${#line}; i++)); do
         ch="${line:i:1}"
         if [[ -z "$quote" ]]; then
+            # A YAML quote starts a quoted scalar only at a token boundary;
+            # an apostrophe inside an unquoted word (don't) is ordinary text.
             if [[ "$ch" == "'" || "$ch" == '"' ]]; then
-                quote="$ch"
-                out+="$ch"
-                continue
+                if (( i == 0 )) || [[ "${line:i-1:1}" == " " || "${line:i-1:1}" == $'\t' || "${line:i-1:1}" == "{" || "${line:i-1:1}" == "[" || "${line:i-1:1}" == "," || "${line:i-1:1}" == ":" ]]; then
+                    quote="$ch"
+                    out+="$ch"
+                    continue
+                fi
             fi
             if [[ "$ch" == "#" ]]; then
                 if (( i == 0 )) || [[ "${line:i-1:1}" == " " || "${line:i-1:1}" == $'\t' ]]; then
@@ -110,8 +114,15 @@ check_workflow() {
 
         # Start of a block scalar value: skip its indented body. A compact
         # sequence item (`- key: |`) has its sibling keys two columns in, so
-        # the scalar content is indented past that column.
+        # the scalar content is indented past that column. A uses: block
+        # scalar is an action reference, not ordinary script text.
         if [[ "$trimmed" =~ ^(- )?([A-Za-z0-9_-]+):[[:space:]]*[\|\>][0-9+-]*$ ]]; then
+            local scalar_key="${BASH_REMATCH[2]}"
+            if [[ "$scalar_key" == "uses" ]]; then
+                pending_uses=true
+                pending_line=$line_no
+                continue
+            fi
             local lead="${line%%[! ]*}"
             block_scalar_indent=${#lead}
             [[ "$trimmed" == "- "* ]] && block_scalar_indent=$((block_scalar_indent + 2))
@@ -144,13 +155,41 @@ check_workflow() {
 
         local scan="$trimmed"
         while [[ "$scan" =~ $uses_re ]]; do
+            local match="${BASH_REMATCH[0]}"
+            local prefix="${scan%%"$match"*}"
             ref="${BASH_REMATCH[2]}"
-            scan="${scan#*"${BASH_REMATCH[0]}"}"
+            scan="${scan#*"$match"}"
             ref="${ref//[[:space:]]/}"
             ref="${ref%]}"
             ref="${ref%,}"
             ref="${ref//\"/}"
             ref="${ref//\'/}"
+            # Ignore text inside a quoted scalar/value position: if the prefix
+            # leaves a quote open, this is not a real YAML key.
+            local _q="" _esc=false _pch _j
+            for ((_j=0; _j<${#prefix}; _j++)); do
+                _pch="${prefix:_j:1}"
+                if [[ -z "$_q" ]]; then
+                    if [[ "$_pch" == "'" || "$_pch" == '"' ]]; then
+                        if (( _j == 0 )) || [[ "${prefix:_j-1:1}" == " " || "${prefix:_j-1:1}" == "{" || "${prefix:_j-1:1}" == "[" || "${prefix:_j-1:1}" == "," || "${prefix:_j-1:1}" == ":" ]]; then
+                            _q="$_pch"
+                        fi
+                    fi
+                else
+                    if [[ "$_q" == '"' && "$_pch" == '' ]]; then
+                        _esc=true
+                    elif [[ "$_esc" == "true" ]]; then
+                        _esc=false
+                    elif [[ "$_pch" == "$_q" ]]; then
+                        _q=""
+                    fi
+                fi
+            done
+            [[ -n "$_q" ]] && continue
+            # A uses token inside another scalar's value (no flow delimiter)
+            if [[ "$prefix" == *:* && "$prefix" != *","* && "$prefix" != *"{"* && "$prefix" != *"["* ]]; then
+                continue
+            fi
             check_ref "$file" "$line_no" "$ref" || failures=$((failures + 1))
         done
     done < "$file"
