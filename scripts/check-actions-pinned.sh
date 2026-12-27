@@ -108,10 +108,13 @@ check_workflow() {
         trimmed="${trimmed%"${trimmed##*[![:space:]]}"}"
         [[ -z "$trimmed" ]] && continue
 
-        # Start of a block scalar value: skip its indented body.
-        if [[ "$trimmed" =~ ^(- )?([A-Za-z0-9_-]+):[[:space:]]*[\|\>][-+]?$ ]]; then
+        # Start of a block scalar value: skip its indented body. A compact
+        # sequence item (`- key: |`) has its sibling keys two columns in, so
+        # the scalar content is indented past that column.
+        if [[ "$trimmed" =~ ^(- )?([A-Za-z0-9_-]+):[[:space:]]*[\|\>][0-9+-]*$ ]]; then
             local lead="${line%%[! ]*}"
             block_scalar_indent=${#lead}
+            [[ "$trimmed" == "- "* ]] && block_scalar_indent=$((block_scalar_indent + 2))
             continue
         fi
 
@@ -132,6 +135,7 @@ check_workflow() {
             ref="${ref//[[:space:]]/}"
             ref="${ref%]}"
             ref="${ref%,}"
+            ref="${ref%\}}"
             ref="${ref//\"/}"
             ref="${ref//\'/}"
             check_ref "$file" "$pending_line" "$ref" || failures=$((failures + 1))

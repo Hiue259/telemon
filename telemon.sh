@@ -7759,7 +7759,7 @@ send_telegram() {
     flat_response=$(printf '%s' "$response" | tr -d '\r\n' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')
     if [[ "$flat_response" =~ ^\{.*\}$ ]]; then
         local _json="$flat_response" _len=${#flat_response} _i=1
-        local _key _val _ch _depth _in_str _esc _ok_seen=false _ok_value="" _desc_value="" _valid=true
+        local _key _val _val_kind _ch _depth _in_str _esc _ok_seen=false _ok_value="" _ok_kind="" _desc_value="" _valid=true
         while (( _i < _len - 1 )); do
             while (( _i < _len - 1 )) && [[ "${_json:_i:1}" == [[:space:]] ]]; do _i=$((_i + 1)); done
             (( _i >= _len - 1 )) && break
@@ -7785,7 +7785,9 @@ send_telegram() {
             _i=$((_i + 1))
             while (( _i < _len - 1 )) && [[ "${_json:_i:1}" == [[:space:]] ]]; do _i=$((_i + 1)); done
             _ch="${_json:_i:1}"
+            _val_kind="bare"
             if [[ "$_ch" == '"' ]]; then
+                _val_kind="string"
                 _i=$((_i + 1)); _val=""
                 while (( _i < _len - 1 )); do
                     _ch="${_json:_i:1}"
@@ -7800,6 +7802,7 @@ send_telegram() {
                 (( _i < _len - 1 )) || { _valid=false; break; }
                 _i=$((_i + 1))
             elif [[ "$_ch" == "{" || "$_ch" == "[" ]]; then
+                _val_kind="object"; _val="_object_"
                 _depth=1; _i=$((_i + 1)); _in_str=false; _esc=false
                 while (( _i < _len - 1 )) && (( _depth > 0 )); do
                     _ch="${_json:_i:1}"
@@ -7827,10 +7830,19 @@ send_telegram() {
                 done
                 [[ -n "$_val" ]] || { _valid=false; break; }
             fi
-            if [[ "$_key" == "ok" ]]; then _ok_seen=true; _ok_value="$_val"; fi
+            if [[ "$_key" == "ok" ]]; then _ok_seen=true; _ok_value="$_val"; _ok_kind="$_val_kind"; fi
             if [[ "$_key" == "description" ]]; then _desc_value="$_val"; fi
+            # After a value, only whitespace then comma or end-of-object is valid
+            while (( _i < _len - 1 )) && [[ "${_json:_i:1}" == [[:space:]] ]]; do _i=$((_i + 1)); done
+            if (( _i < _len - 1 )); then
+                [[ "${_json:_i:1}" == "," ]] || { _valid=false; break; }
+                _i=$((_i + 1))
+                local _after_comma=$_i
+                while (( _after_comma < _len - 1 )) && [[ "${_json:_after_comma:1}" == [[:space:]] ]]; do _after_comma=$((_after_comma + 1)); done
+                (( _after_comma < _len - 1 )) || { _valid=false; break; }
+            fi
         done
-        if [[ "$_valid" == "true" && "$_ok_seen" == "true" && "$_ok_value" == "true" ]]; then
+        if [[ "$_valid" == "true" && "$_ok_seen" == "true" && "$_ok_kind" == "bare" && "$_ok_value" == "true" ]]; then
             ok="True"
         elif [[ "$_valid" == "true" && "$_ok_seen" == "true" ]]; then
             error_desc="${_desc_value:-Unknown error}"

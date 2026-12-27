@@ -8268,6 +8268,46 @@ test_regression_telegram_response_parser() {
     send_telegram "hello"
     assert_eq "1" "$?" "telegram parser: nested ok true does not override top-level false"
 
+    MOCK_RESPONSE='{"description":"true","ok":{}}'
+    send_telegram "hello"
+    assert_eq "1" "$?" "telegram parser: object ok field is not true"
+
+    MOCK_RESPONSE='{"ok":"true"}'
+    send_telegram "hello"
+    assert_eq "1" "$?" "telegram parser: string ok field is not boolean true"
+
+    MOCK_RESPONSE='{"ok": true,}'
+    send_telegram "hello"
+    assert_eq "1" "$?" "telegram parser: trailing comma JSON is a failure"
+
+    MOCK_RESPONSE='{"ok": false, "description": "bad token 123:ABC"}'
+    : > "$log_out"
+    send_telegram "hello"
+    rc=$?
+    assert_eq "1" "$rc" "telegram parser: ok:false returns 1"
+    grep -q '\*\*\*' "$log_out" && ! grep -q '123:ABC' "$log_out"
+    assert_true "telegram parser: description redacts the bot token"
+
+    # Truly python3-free PATH: only the tools send_telegram needs
+    local shim
+    shim=$(mktemp -d)
+    for tool in mktemp sed tr rm cat; do
+        ln -s "$(command -v "$tool")" "${shim}/${tool}"
+    done
+    cat > "${shim}/curl" <<'CURL'
+#!/bin/sh
+printf '%s' '{"ok": true, "result": {}}'
+CURL
+    chmod +x "${shim}/curl"
+    MOCK_RESPONSE='{"ok": true, "result": {}}'
+    : > "$log_out"
+    ( PATH="$shim" LOG_OUT="$log_out" send_telegram "hello" )
+    rc=$?
+    assert_eq "0" "$rc" "telegram parser: succeeds with python3 absent from PATH"
+    [[ ! -s "$log_out" ]]
+    assert_true "telegram parser: successful send logs no failure"
+    rm -rf "$shim"
+
     unset TELEGRAM_BOT_TOKEN TELEGRAM_CHAT_ID LOG_OUT MOCK_RESPONSE
     unset -f python3 log curl send_telegram
     rm -f "$fn_file" "$log_out"
@@ -8459,6 +8499,16 @@ test_regression_action_pin_flow_style() {
     out=$(bash "${SCRIPT_DIR}/scripts/check-actions-pinned.sh" "$dir" 2>&1)
     rc=$?
     assert_eq "0" "$rc" "actions-pinned: block scalar text is not a reference"
+
+    printf '%s\n' 'jobs:' '  test:' '    steps:' '      - name: |' '          benign' '        uses: evil/action@v1' > "${dir}/flow.yml"
+    out=$(bash "${SCRIPT_DIR}/scripts/check-actions-pinned.sh" "$dir" 2>&1)
+    rc=$?
+    assert_eq "1" "$rc" "actions-pinned: sibling uses after compact block scalar is checked"
+
+    printf '%s\n' 'run: |2' '  echo "uses: evil/action@v1"' > "${dir}/flow.yml"
+    out=$(bash "${SCRIPT_DIR}/scripts/check-actions-pinned.sh" "$dir" 2>&1)
+    rc=$?
+    assert_eq "0" "$rc" "actions-pinned: explicit block scalar indicator is skipped"
 
     rm -rf "$dir"
 }
