@@ -68,20 +68,45 @@ set_env_value() {
     local env_file="$1"
     local key="$2"
     local value="$3"
-    
-    if grep -q "^${key}=" "$env_file" 2>/dev/null; then
-        # Key exists - update it using awk with proper quoting
-        # Use \x27 to avoid quote escaping issues in awk
-        awk -v k="$key" -v v="$value" 'BEGIN{FS=OFS="="} $1 == k {
-            # Escape any " in the value for proper quoting
-            gsub(/"/, "\\\"", v)
-            print k, "\"" v "\""
-            next
-        } 1' "$env_file" > "${env_file}.tmp" && mv "${env_file}.tmp" "$env_file"
-    else
-        # Key does not exist - append it
-        echo "${key}=\"${value}\"" >> "$env_file"
+
+    # Reject newlines and control characters: an env file is line-oriented and
+    # a stray control byte can corrupt the file or split it into a new line.
+    if [[ "$value" == *$'\n'* || "$value" == *$'\r'* || "$value" =~ [[:cntrl:]] ]]; then
+        log_error "Invalid value for ${key}: newlines and control characters are not allowed"
+        return 1
     fi
+
+    # Escape for a double-quoted assignment so sourcing the file yields the
+    # literal value and never executes command substitution (#93). Backslash
+    # first, then quote, dollar and backtick.
+    local escaped="$value"
+    escaped="${escaped//\\/\\\\}"
+    escaped="${escaped//\"/\\\"}"
+    escaped="${escaped//\$/\\\$}"
+    escaped="${escaped//\`/\\\`}"
+    local line="${key}=\"${escaped}\""
+
+    local tmp_file
+    tmp_file=$(mktemp "${env_file}.XXXXXX") || { log_error "Failed to write ${env_file}"; return 1; }
+    local found=false line_in
+    while IFS= read -r line_in || [[ -n "$line_in" ]]; do
+        if [[ "$line_in" == "${key}="* ]]; then
+            printf '%s\n' "$line" >> "$tmp_file"
+            found=true
+        else
+            printf '%s\n' "$line_in" >> "$tmp_file"
+        fi
+    done < "$env_file"
+    if [[ "$found" == "false" ]]; then
+        printf '%s\n' "$line" >> "$tmp_file"
+    fi
+    chmod 600 "$tmp_file" 2>/dev/null || true
+    if ! mv "$tmp_file" "$env_file"; then
+        rm -f "$tmp_file"
+        log_error "Failed to update ${env_file}"
+        return 1
+    fi
+    return 0
 }
 
 # Set a plain value (for booleans/simple values without quotes)
