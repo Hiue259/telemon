@@ -164,10 +164,13 @@ parse_arguments() {
         esac
     done
     
-    # Also check environment variables for backward compatibility
-    [[ "${TELEMON_SILENT:-}" == "true" ]] && SILENT_MODE="true"
-    [[ "${TELEMON_SYSTEMD:-}" == "true" ]] && SYSTEMD_MODE="true"
-    [[ "${TELEMON_YES:-}" == "true" ]] && YES_MODE="true"
+    # Also check environment variables for backward compatibility.
+    # Use if-statements, not `[[ ... ]] && VAR=...`: the last statement of a
+    # function determines its status, so an unset TELEMON_YES made
+    # parse_arguments return 1 and aborted the installer under set -e (#57).
+    if [[ "${TELEMON_SILENT:-}" == "true" ]]; then SILENT_MODE="true"; fi
+    if [[ "${TELEMON_SYSTEMD:-}" == "true" ]]; then SYSTEMD_MODE="true"; fi
+    if [[ "${TELEMON_YES:-}" == "true" ]]; then YES_MODE="true"; fi
 }
 
 show_help() {
