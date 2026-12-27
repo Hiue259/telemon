@@ -7326,6 +7326,7 @@ run_digest() {
     msg+="%0A<i>Uptime: ${uptime_str}</i>"
 
     dispatch_alert "$msg"
+    audit_log "alert" "Digest alert dispatched"
 
     # Update heartbeat and exports (digest runs may be the only cron entry)
     send_heartbeat
