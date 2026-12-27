@@ -7172,6 +7172,11 @@ run_test() {
 # Designed for separate cron entry (e.g., daily at 9am)
 # ===========================================================================
 run_digest() {
+    # Respect scheduled maintenance windows in digest mode too (#87)
+    if is_in_maintenance_window; then
+        log "INFO" "Scheduled maintenance window active — skipping digest"
+        return 0
+    fi
     log "INFO" "--- Digest run started ---"
     validate_thresholds
     load_state
