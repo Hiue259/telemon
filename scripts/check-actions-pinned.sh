@@ -30,27 +30,38 @@ check_workflow() {
 
     while IFS= read -r line; do
         line_no=$((line_no + 1))
-        [[ "$line" =~ ^[[:space:]]*(-[[:space:]]+)?uses:[[:space:]]*(.+)$ ]] || continue
-        ref="${BASH_REMATCH[2]}"
-        ref="${ref%%#*}"                     # drop a trailing comment
-        ref="${ref//[[:space:]]/}"           # and any whitespace or quotes
-        ref="${ref//\"/}"
-        ref="${ref//\'/}"
+        # Strip a YAML comment before looking for uses; a line can hold more
+        # than one reference in flow style, and uses may be indented inside a
+        # flow mapping or compact sequence (#95).
+        line="${line%%#*}"
+        local scan="$line"
+        while [[ "$scan" =~ uses:[[:space:]]*([^[:space:],}]+) ]]; do
+            ref="${BASH_REMATCH[1]}"
+            scan="${scan#*"${BASH_REMATCH[0]}"}"
+            ref="${ref//[[:space:]]/}"
+            ref="${ref//\"/}"
+            ref="${ref//\'/}"
 
-        case "$ref" in
-            # Reusable workflows/actions inside this repository
-            ./*) continue ;;
-            # Container images are pinned by the workflow author, not a tag we can check
-            docker://*) continue ;;
-            # GitHub-maintained actions may use a major version tag (CONTRIBUTING.md)
-            actions/*) continue ;;
-        esac
+            case "$ref" in
+                # Reusable workflows/actions inside this repository
+                ./*) continue ;;
+                # Container images are pinned by the workflow author, not a tag we can check
+                docker://*) continue ;;
+                # GitHub-maintained actions may use a major version tag or a
+                # full commit SHA, never a mutable branch name (CONTRIBUTING.md)
+                actions/*)
+                    if [[ "$ref" =~ ^actions/[^@]+@(v[0-9]+|[0-9a-f]{40})$ ]]; then
+                        continue
+                    fi
+                    ;;
+            esac
 
-        if [[ ! "$ref" =~ ^[^@]+@[0-9a-f]{40}$ ]]; then
-            printf 'UNPINNED: %s:%s: %s (pin to a 40-character commit SHA)\n' \
-                "$file" "$line_no" "$ref" >&2
-            failures=$((failures + 1))
-        fi
+            if [[ ! "$ref" =~ ^[^@]+@[0-9a-f]{40}$ ]]; then
+                printf 'UNPINNED: %s:%s: %s (pin to a 40-character commit SHA)\n' \
+                    "$file" "$line_no" "$ref" >&2
+                failures=$((failures + 1))
+            fi
+        done
     done < "$file"
 
     [[ "$failures" -eq 0 ]]
