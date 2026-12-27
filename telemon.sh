@@ -4292,8 +4292,8 @@ build_drift_detail() {
 
             if [[ -n "$diff_output" ]]; then
                 # Truncate to max lines
-                local line_count
-                line_count=$(printf '%s' "$diff_output" | wc -l)
+                local diff_line_total
+                diff_line_total=$(printf '%s' "$diff_output" | wc -l)
                 local truncated_diff
                 truncated_diff=$(printf '%s' "$diff_output" | head -n "$max_diff_lines")
 
@@ -4305,8 +4305,8 @@ build_drift_detail() {
                 detail+="${safe_diff}"
                 detail+="</pre>"
 
-                if [[ "$line_count" -gt "$max_diff_lines" ]]; then
-                    detail+="%0A<i>(truncated: showing ${max_diff_lines} of ${line_count} lines)</i>"
+                if [[ "$diff_line_total" -gt "$max_diff_lines" ]]; then
+                    detail+="%0A<i>(truncated: showing ${max_diff_lines} of ${diff_line_total} lines)</i>"
                 fi
                 detail+="%0A"
             fi
