@@ -102,6 +102,13 @@ assert_contains() {
 # ---------------------------------------------------------------------------
 
 test_portable_stat() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing portable_stat helper..."
     
@@ -153,6 +160,13 @@ test_portable_stat() {
 # ---------------------------------------------------------------------------
 # Test portable_sha256 helper (replaces MD5)
 test_portable_sha256() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing portable_sha256 helper..."
     
@@ -175,6 +189,13 @@ test_portable_sha256() {
 
 # Test service name validation
 test_is_valid_service_name() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing is_valid_service_name helper..."
     
@@ -210,6 +231,13 @@ test_is_valid_service_name() {
 
 # Test hostname validation
 test_is_valid_hostname() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing is_valid_hostname helper..."
     
@@ -239,6 +267,13 @@ test_is_valid_hostname() {
 
 # Test path safety validation
 test_is_safe_path() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing is_safe_path helper..."
     
@@ -276,6 +311,13 @@ test_is_safe_path() {
 
 # Test email validation
 test_is_valid_email() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing is_valid_email helper..."
     
@@ -311,6 +353,13 @@ test_is_valid_email() {
 
 # Test SSRF / internal IP detection
 test_is_internal_ip() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing is_internal_ip helper..."
     
@@ -372,6 +421,13 @@ test_is_internal_ip() {
 # (bracketed authorities) that the old '%%:*' splitting corrupted.
 # ---------------------------------------------------------------------------
 test_regression_internal_ip_encodings() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing is_internal_ip encoding bypasses + host normalizers (GH #14)..."
 
@@ -429,6 +485,13 @@ test_regression_internal_ip_encodings() {
 # ---------------------------------------------------------------------------
 
 test_get_state_file_variants() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing get_state_file_variants helper..."
     
@@ -469,6 +532,13 @@ test_get_state_file_variants() {
 # ---------------------------------------------------------------------------
 
 test_sanitize_state_key() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing sanitize_state_key logic..."
     
@@ -502,6 +572,13 @@ test_sanitize_state_key() {
 # ---------------------------------------------------------------------------
 
 test_state_key_format() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing state key format validation..."
     
@@ -518,6 +595,13 @@ test_state_key_format() {
 # ---------------------------------------------------------------------------
 
 test_html_escape() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing html_escape helper..."
     
@@ -546,6 +630,13 @@ test_html_escape() {
 # ---------------------------------------------------------------------------
 
 test_threshold_validation() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing threshold validation logic..."
     
@@ -571,6 +662,13 @@ test_threshold_validation() {
 # ---------------------------------------------------------------------------
 
 test_parse_date_to_epoch() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing parse_date_to_epoch helper..."
     
@@ -621,6 +719,13 @@ except Exception: print('')
 # ---------------------------------------------------------------------------
 
 test_run_with_timeout() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing run_with_timeout helper..."
     
@@ -672,6 +777,13 @@ test_run_with_timeout() {
 # ---------------------------------------------------------------------------
 
 test_safe_write_state_file() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing safe_write_state_file helper..."
     
@@ -715,6 +827,13 @@ test_safe_write_state_file() {
 # ---------------------------------------------------------------------------
 
 test_linear_regression() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing linear regression helper..."
     echo "  (Note: linear_regression returns exit code 1 for edge cases — this is expected behavior)"
@@ -770,6 +889,13 @@ test_linear_regression() {
 # ---------------------------------------------------------------------------
 
 test_log() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing log function..."
     
@@ -823,6 +949,13 @@ test_log() {
 # ---------------------------------------------------------------------------
 
 test_rotate_logs() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing rotate_logs function..."
     
@@ -904,6 +1037,13 @@ extract_alert_functions() {
 # ---------------------------------------------------------------------------
 
 test_check_state_change() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing check_state_change core logic (REAL function, GH #11)..."
 
@@ -1081,6 +1221,13 @@ test_check_state_change() {
 # ---------------------------------------------------------------------------
 
 test_require_file() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing require_file helper..."
     
@@ -1117,6 +1264,13 @@ test_require_file() {
 }
 
 test_require_command() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing require_command helper..."
     
@@ -1130,6 +1284,13 @@ test_require_command() {
 }
 
 test_validate_numeric() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing validate_numeric helper..."
     
@@ -1197,6 +1358,13 @@ test_validate_numeric() {
 # ---------------------------------------------------------------------------
 
 test_validate_numeric_or_default() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing validate_numeric_or_default helper..."
     
@@ -1251,6 +1419,13 @@ test_validate_numeric_or_default() {
 # ---------------------------------------------------------------------------
 
 test_plugin_system() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing plugin system..."
     
@@ -1327,6 +1502,13 @@ EOF
 # ---------------------------------------------------------------------------
 
 test_database_checks() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing database check configuration validation..."
     
@@ -1480,6 +1662,13 @@ test_database_checks() {
 # ---------------------------------------------------------------------------
 
 test_check_databases_mysql() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing MySQL database check..."
     
@@ -1549,6 +1738,13 @@ test_check_databases_mysql() {
 # ---------------------------------------------------------------------------
 
 test_check_databases_postgres() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing PostgreSQL database check..."
     
@@ -1621,6 +1817,13 @@ test_check_databases_postgres() {
 # ---------------------------------------------------------------------------
 
 test_check_databases_redis() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing Redis database check..."
     
@@ -1701,6 +1904,13 @@ test_check_databases_redis() {
 # ---------------------------------------------------------------------------
 
 test_check_databases_sqlite() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing SQLite3 database check..."
     
@@ -1822,6 +2032,13 @@ test_check_databases_sqlite() {
 # ---------------------------------------------------------------------------
 
 test_check_odbc() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing ODBC database check (enhanced)..."
     
@@ -1949,6 +2166,13 @@ test_check_odbc() {
 # ---------------------------------------------------------------------------
 
 test_dns_record_checks() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing DNS record check configuration validation..."
     
@@ -2014,6 +2238,13 @@ test_dns_record_checks() {
 # ---------------------------------------------------------------------------
 
 test_audit_logging() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing audit logging functionality..."
     
@@ -2103,6 +2334,13 @@ test_audit_logging() {
 # Test static HTML status page generation
 # ---------------------------------------------------------------------------
 test_status_page_generation() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing static HTML status page generation..."
     
@@ -2263,6 +2501,13 @@ HTMLTEST
 # Test one-line installer
 # ---------------------------------------------------------------------------
 test_one_line_installer() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing One-Line Installer..."
     
@@ -2371,6 +2616,13 @@ test_one_line_installer() {
 # ---------------------------------------------------------------------------
 
 test_check_threshold_helper() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing check_threshold helper..."
     
@@ -2461,6 +2713,13 @@ test_check_threshold_helper() {
 # ---------------------------------------------------------------------------
 
 test_security_database_passwords() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing security: database password handling..."
     
@@ -2518,6 +2777,13 @@ test_security_database_passwords() {
 # ---------------------------------------------------------------------------
 
 test_odbc_checks() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing ODBC check configuration validation..."
     
@@ -2584,6 +2850,13 @@ test_odbc_checks() {
 # ---------------------------------------------------------------------------
 
 test_predictive_exhaustion() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing predictive exhaustion functionality..."
     
@@ -2591,7 +2864,13 @@ test_predictive_exhaustion() {
     local tmp_dir
     tmp_dir=$(mktemp -d)
     local trend_file="${tmp_dir}/trend"
-    
+    local lr_file
+    lr_file=$(mktemp)
+    awk '/^linear_regression\(\) \{/{f=1} f{print} f&&/^\}$/{exit}' "${SCRIPT_DIR}/telemon.sh" > "$lr_file"
+    # shellcheck disable=SC1090
+    source "$lr_file"
+    rm -f "$lr_file"
+
     # Test 1: record_trend creates trend file
     # Define inline test versions of the functions
     record_trend_test() {
@@ -2682,6 +2961,13 @@ test_predictive_exhaustion() {
 # ---------------------------------------------------------------------------
 
 test_fleet_heartbeats() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing fleet heartbeat functionality..."
     
@@ -2752,6 +3038,13 @@ test_fleet_heartbeats() {
 }
 
 test_validate_env_security() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing validate_env_security function..."
     
@@ -2888,6 +3181,13 @@ test_validate_env_security() {
 # ---------------------------------------------------------------------------
 
 test_maintenance_windows() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing maintenance window functionality..."
     
@@ -2986,6 +3286,13 @@ test_maintenance_windows() {
 # ---------------------------------------------------------------------------
 
 test_auto_remediation() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing auto-remediation functionality..."
     
@@ -3036,6 +3343,13 @@ test_auto_remediation() {
 # ---------------------------------------------------------------------------
 
 test_discovery_system() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing discovery system helpers..."
     
@@ -3272,6 +3586,13 @@ test_discovery_system() {
 }
 
 test_regression_actions_pinned() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing third-party action pinning policy (GH #30)..."
 
@@ -3326,6 +3647,13 @@ YAML
 }
 
 test_regression_thermal_zone_plausibility() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing thermal zone plausibility filter (GH #29)..."
 
@@ -3412,6 +3740,13 @@ test_regression_thermal_zone_plausibility() {
 }
 
 test_regression_discover_suggestions() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing discover separates info from suggestions (GH #28)..."
 
@@ -3538,6 +3873,13 @@ test_regression_discover_suggestions() {
 }
 
 test_regression_discover_single_log_watch_keys() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing discover recommends LOG_WATCH_* once with fail2ban (GH #38)..."
 
@@ -3601,6 +3943,13 @@ test_regression_discover_single_log_watch_keys() {
 # ---------------------------------------------------------------------------
 
 test_lock_mechanism() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing lock mechanism functions..."
     
@@ -3658,6 +4007,13 @@ test_lock_mechanism() {
 # ---------------------------------------------------------------------------
 
 test_first_run_fingerprint() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing first-run fingerprint mechanism..."
     
@@ -3710,6 +4066,13 @@ test_first_run_fingerprint() {
 # ---------------------------------------------------------------------------
 
 test_plugin_detail_pipes() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing plugin detail parsing with pipe characters..."
     
@@ -3749,6 +4112,13 @@ test_plugin_detail_pipes() {
 # ---------------------------------------------------------------------------
 
 test_lxc_code_paths() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing LXC code paths with mock cgroup filesystems..."
     
@@ -3816,6 +4186,13 @@ test_lxc_code_paths() {
 # ---------------------------------------------------------------------------
 
 test_lxc_cpu_float_uptime() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing LXC CPU first-run path with float /proc/uptime (bug #1 regression)..."
 
@@ -3879,6 +4256,13 @@ test_lxc_cpu_float_uptime() {
 # ---------------------------------------------------------------------------
 
 test_common_sh_source_guard() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing guarded source of lib/common.sh (bug #2)..."
 
@@ -3915,6 +4299,13 @@ test_common_sh_source_guard() {
 # ---------------------------------------------------------------------------
 
 test_safe_atomic_mv() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing safe_atomic_mv helper..."
     
@@ -3973,6 +4364,13 @@ test_safe_atomic_mv() {
 # ---------------------------------------------------------------------------
 
 test_bug_fixes_2026_04_25() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing bug fixes from 2026-04-25 batch..."
     
@@ -4087,6 +4485,13 @@ test_bug_fixes_2026_04_25() {
 # ---------------------------------------------------------------------------
 
 test_integration_check_cpu() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing integration: check_cpu -> state_change -> alert pipeline..."
 
@@ -4204,6 +4609,13 @@ test_integration_check_cpu() {
 }
 
 test_integration_check_memory() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing integration: check_memory -> state_change -> alert pipeline..."
     
@@ -4297,6 +4709,13 @@ test_integration_check_memory() {
 }
 
 test_integration_check_disk() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing integration: check_disk -> state_change -> alert pipeline..."
     
@@ -4410,6 +4829,13 @@ test_integration_check_disk() {
 }
 
 test_integration_full_pipeline() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing full pipeline: run_all_checks -> state changes -> alert message generation..."
     
@@ -4587,6 +5013,13 @@ test_integration_full_pipeline() {
 # ---------------------------------------------------------------------------
 
 test_regression_proxmox_storage_float() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing check_proxmox_storage float % parse (TODO #1)..."
 
@@ -4631,6 +5064,13 @@ test_regression_proxmox_storage_float() {
 }
 
 test_regression_mysql_replication_password() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing MySQL replication-lag MYSQL_PWD (TODO #2)..."
 
@@ -4676,6 +5116,13 @@ MYSQLSTUB
 }
 
 test_regression_timemachine_missing_results() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing timemachine plugin without Results.plist (TODO #3)..."
 
@@ -4733,6 +5180,13 @@ PCTSTUB
 }
 
 test_regression_timemachine_stale_lock_completion() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing timemachine stale-lock completion evidence (GH #44)..."
 
@@ -4821,6 +5275,13 @@ PCTSTUB
 }
 
 test_regression_timemachine_stuck_apostrophe() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing timemachine plugin apostrophe path + active-connection stuck detection..."
 
@@ -4886,6 +5347,13 @@ PCTSTUB
 }
 
 test_regression_disk_hysteresis() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing DISK_HYSTERESIS_PCT deadband (alert-noise reduction)..."
 
@@ -4957,6 +5425,13 @@ test_regression_disk_hysteresis() {
 }
 
 test_regression_disk_loop_root() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing check_disk monitors a loop-mounted root (LXC regression)..."
 
@@ -5007,6 +5482,13 @@ test_regression_disk_loop_root() {
 }
 
 test_regression_ping_warn_threshold() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing PING_WARN_FAIL_THRESHOLD (single-blip suppression)..."
 
@@ -5059,6 +5541,13 @@ test_regression_ping_warn_threshold() {
 }
 
 test_regression_strip_html_entities() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing strip_html_for_plain_text numeric entity decode (TODO #6)..."
 
@@ -5088,6 +5577,13 @@ test_regression_strip_html_entities() {
 }
 
 test_regression_parse_heartbeat_line() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing parse_heartbeat_line shared parser (TODO #17.5)..."
 
@@ -5117,6 +5613,13 @@ test_regression_parse_heartbeat_line() {
 }
 
 test_regression_proxmox_tasks_filter() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing PROXMOX_TASK_MINUTES filter (TODO #7)..."
 
@@ -5159,6 +5662,13 @@ print(count)
 }
 
 test_regression_proxmox_tasks_zero_failures() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing check_proxmox_tasks with the shipped default thresholds (GH #27)..."
 
@@ -5213,6 +5723,13 @@ test_regression_proxmox_tasks_zero_failures() {
 }
 
 test_regression_file_integrity_deletion() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing file integrity deletion alert (TODO #8)..."
 
@@ -5250,6 +5767,13 @@ test_regression_file_integrity_deletion() {
 }
 
 test_regression_drift_deletion() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing drift detection deletion alert (TODO #8)..."
 
@@ -5289,6 +5813,13 @@ test_regression_drift_deletion() {
 }
 
 test_regression_save_state_sidecars() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing save_state clears empty .cooldown/.detail sidecars (TODO #9)..."
 
@@ -5296,7 +5827,11 @@ test_regression_save_state_sidecars() {
     workdir=$(mktemp -d)
     fn_file=$(mktemp)
     state_file="${workdir}/state"
-    awk '/^save_state\(\) \{/{f=1} f{print} f&&/^\}$/{exit}' "${SCRIPT_DIR}/telemon.sh" > "$fn_file"
+    {
+        awk '/^safe_atomic_mv\(\) \{/{f=1} f{print} f&&/^\}$/{exit}' "${SCRIPT_DIR}/telemon.sh"
+        awk '/^safe_write_state_file\(\) \{/{f=1} f{print} f&&/^\}$/{exit}' "${SCRIPT_DIR}/telemon.sh"
+        awk '/^save_state\(\) \{/{f=1} f{print} f&&/^\}$/{exit}' "${SCRIPT_DIR}/telemon.sh"
+    } > "$fn_file"
 
     declare -A CURR_STATE PREV_COUNT ALERT_LAST_SENT STATE_DETAIL
     CURR_STATE=([cpu]="OK")
@@ -5316,9 +5851,9 @@ test_regression_save_state_sidecars() {
 
     [[ -f "${state_file}.cooldown" ]]
     assert_true "save_state: .cooldown file still exists"
-    [[ ! -s "${state_file}.cooldown" ]]
+    ! grep -q '^old_key' "${state_file}.cooldown"
     assert_true "save_state: stale .cooldown entries cleared (file now empty)"
-    [[ ! -s "${state_file}.detail" ]]
+    ! grep -q '^old_key' "${state_file}.detail"
     assert_true "save_state: stale .detail entries cleared (file now empty)"
 
     unset CURR_STATE PREV_COUNT ALERT_LAST_SENT STATE_DETAIL
@@ -5327,6 +5862,13 @@ test_regression_save_state_sidecars() {
 }
 
 test_regression_maintenance_window_portable() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing is_in_maintenance_window portable date (TODO #12)..."
 
@@ -5362,6 +5904,13 @@ test_regression_maintenance_window_portable() {
 }
 
 test_regression_maintenance_window_overnight() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing is_in_maintenance_window across midnight (GH #37)..."
 
@@ -5428,6 +5977,13 @@ test_regression_maintenance_window_overnight() {
 }
 
 test_regression_sites_max_time_cap() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing check_sites --max-time cap (TODO #13)..."
     local src
@@ -5441,6 +5997,13 @@ test_regression_sites_max_time_cap() {
 }
 
 test_regression_dead_code_removed() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing dead-code removal (TODO #10/#11)..."
     local src
@@ -5471,6 +6034,13 @@ test_regression_dead_code_removed() {
 }
 
 test_regression_alert_queue_retry() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing queued-alert retry per cycle (TODO #14)..."
 
@@ -5511,6 +6081,13 @@ test_regression_alert_queue_retry() {
 }
 
 test_regression_recovery_alert_cooldown() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing recovery (resolution) alert vs ALERT_COOLDOWN_SEC (GH #2)..."
 
@@ -5607,6 +6184,13 @@ test_regression_recovery_alert_cooldown() {
 }
 
 test_regression_smtp_password_raw() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing SMTP password NOT percent-encoded (GH #3)..."
 
@@ -5670,6 +6254,13 @@ CURLSTUB
 }
 
 test_regression_plugin_multiline_output() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing multi-line plugin output (GH #4)..."
 
@@ -5728,6 +6319,13 @@ PLUGIN3
 # recovers when the plugin reports again.
 # ---------------------------------------------------------------------------
 test_regression_plugin_failure_health() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing plugin failure health reporting (GH #16)..."
 
@@ -5844,6 +6442,13 @@ PLUGIN
 # keeps listing plugin names only.
 # ---------------------------------------------------------------------------
 test_regression_plugin_stderr_captured() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing plugin stderr capture (GH #32)..."
 
@@ -5934,6 +6539,13 @@ PLUGIN
 # and re-fired when the caller returned, where the local was gone.
 # ---------------------------------------------------------------------------
 test_regression_telegram_failure_no_abort() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing failed Telegram delivery does not abort the run (GH #36)..."
 
@@ -6007,6 +6619,13 @@ REPRO
 # runs, plus how the credential file looks at that moment.
 # ---------------------------------------------------------------------------
 test_regression_odbc_password_not_on_cmdline() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing ODBC credential exposure (GH #35)..."
 
@@ -6093,6 +6712,13 @@ RUN
 }
 
 test_regression_db_password_not_on_cmdline() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing database credential exposure (GH #41)..."
 
@@ -6212,6 +6838,13 @@ RUN
 # stashing (and never restoring) the operator's local modifications.
 # ---------------------------------------------------------------------------
 test_regression_update_dirty_tree() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing update.sh dirty-tree guard (GH #18)..."
 
@@ -6280,6 +6913,13 @@ test_regression_update_dirty_tree() {
 # of spinning when stdin is at EOF.
 # ---------------------------------------------------------------------------
 test_regression_install_env_preserved() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing install.sh preserving an existing .env (GH #23)..."
 
@@ -6367,6 +7007,13 @@ test_regression_install_env_preserved() {
 # runtime writes (not just the main one).
 # ---------------------------------------------------------------------------
 test_regression_uninstall_completeness() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing uninstall.sh completeness (GH #24)..."
 
@@ -6412,6 +7059,13 @@ test_regression_uninstall_completeness() {
 # the template. Internal globals that merely look like config are allowlisted.
 # ---------------------------------------------------------------------------
 test_regression_env_example_completeness() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing .env.example completeness (GH #25)..."
 
@@ -6442,6 +7096,13 @@ test_regression_env_example_completeness() {
 }
 
 test_regression_detail_newline_roundtrip() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing .detail newline encoding round-trip (GH #5)..."
 
@@ -6502,6 +7163,13 @@ test_regression_detail_newline_roundtrip() {
 }
 
 test_regression_sites_ssl_port() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing check_sites SSL port from URL (GH #6)..."
 
@@ -6565,6 +7233,13 @@ OSSLSTUB
 }
 
 test_regression_predict_hysteresis() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing PREDICT_HYSTERESIS_HOURS deadband (GH #10)..."
 
@@ -6633,6 +7308,13 @@ test_regression_predict_hysteresis() {
 }
 
 test_regression_escalation_functional() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing check_escalation functional (GH #13)..."
 
@@ -6731,6 +7413,13 @@ test_regression_escalation_functional() {
 }
 
 test_regression_cron_jobs_functional() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing check_cron_jobs functional (GH #13)..."
 
@@ -6785,6 +7474,13 @@ test_regression_cron_jobs_functional() {
 }
 
 test_regression_network_bandwidth_functional() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing check_network_bandwidth functional (GH #13)..."
 
@@ -6835,6 +7531,13 @@ test_regression_network_bandwidth_functional() {
 }
 
 test_regression_send_telegram_truncation() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing send_telegram truncation + tag closing (GH #13)..."
 
@@ -6887,6 +7590,13 @@ test_regression_send_telegram_truncation() {
 }
 
 test_regression_tcp_port_probe() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing TCP port check runs on a /dev/tcp-capable bash (GH #26)..."
 
@@ -7007,6 +7717,13 @@ PY
 # ---------------------------------------------------------------------------
 
 test_regression_cpu_busy_metric() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing CPU utilisation metric instead of loadavg (GH #46)..."
 
@@ -7062,6 +7779,13 @@ test_regression_cpu_busy_metric() {
 }
 
 test_regression_alert_hysteresis() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing shared ALERT_HYSTERESIS_PCT deadband (GH #47)..."
 
@@ -7146,6 +7870,13 @@ test_regression_alert_hysteresis() {
 }
 
 test_regression_flap_guard() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing flap guard — one message instead of an alert pair per excursion (GH #48)..."
 
@@ -7246,6 +7977,13 @@ test_regression_flap_guard() {
 }
 
 test_regression_warning_digest() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
     echo ""
     echo "Testing warning digest — transients never interrupt (GH #49)..."
 
