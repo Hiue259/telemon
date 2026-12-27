@@ -8525,6 +8525,16 @@ test_regression_action_pin_flow_style() {
     rc=$?
     assert_eq "0" "$rc" "actions-pinned: uses text inside a scalar value is ignored"
 
+    printf '%s\n' '- {name: "a\" ", uses: evil/action@v1}' > "${dir}/flow.yml"
+    out=$(bash "${SCRIPT_DIR}/scripts/check-actions-pinned.sh" "$dir" 2>&1)
+    rc=$?
+    assert_eq "1" "$rc" "actions-pinned: escaped double quote does not hide uses"
+
+    printf '%s\n' "- {name: 'it''s #', uses: evil/action@v1}" > "${dir}/flow.yml"
+    out=$(bash "${SCRIPT_DIR}/scripts/check-actions-pinned.sh" "$dir" 2>&1)
+    rc=$?
+    assert_eq "1" "$rc" "actions-pinned: doubled single quote does not hide uses"
+
     rm -rf "$dir"
 }
 

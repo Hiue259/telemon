@@ -51,6 +51,11 @@ strip_yaml_comment() {
                 fi
                 continue
             fi
+            if [[ "$quote" == "'" && "$ch" == "'" && "${line:i+1:1}" == "'" ]]; then
+                out+="'"
+                i=$((i + 1))
+                continue
+            fi
             if [[ "$ch" == "$quote" ]]; then
                 quote=""
             fi
@@ -166,8 +171,8 @@ check_workflow() {
             ref="${ref//\'/}"
             # Ignore text inside a quoted scalar/value position: if the prefix
             # leaves a quote open, this is not a real YAML key.
-            local _q="" _esc=false _pch _j
-            for ((_j=0; _j<${#prefix}; _j++)); do
+            local _q="" _esc=false _pch _j=0
+            while (( _j < ${#prefix} )); do
                 _pch="${prefix:_j:1}"
                 if [[ -z "$_q" ]]; then
                     if [[ "$_pch" == "'" || "$_pch" == '"' ]]; then
@@ -175,13 +180,29 @@ check_workflow() {
                             _q="$_pch"
                         fi
                     fi
-                else
-                    if [[ "$_q" == '"' && "$_pch" == '' ]]; then
-                        _esc=true
-                    elif [[ "$_esc" == "true" ]]; then
+                    _j=$((_j + 1))
+                elif [[ "$_q" == '"' ]]; then
+                    if [[ "$_esc" == "true" ]]; then
                         _esc=false
-                    elif [[ "$_pch" == "$_q" ]]; then
+                        _j=$((_j + 1))
+                    elif [[ "$_pch" == '\' ]]; then
+                        _esc=true
+                        _j=$((_j + 1))
+                    elif [[ "$_pch" == '"' ]]; then
                         _q=""
+                        _j=$((_j + 1))
+                    else
+                        _j=$((_j + 1))
+                    fi
+                else
+                    # Single-quoted YAML scalar: '' is a literal quote
+                    if [[ "$_pch" == "'" && "${prefix:_j+1:1}" == "'" ]]; then
+                        _j=$((_j + 2))
+                    elif [[ "$_pch" == "'" ]]; then
+                        _q=""
+                        _j=$((_j + 1))
+                    else
+                        _j=$((_j + 1))
                     fi
                 fi
             done
