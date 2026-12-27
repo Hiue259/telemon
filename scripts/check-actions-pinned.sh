@@ -93,8 +93,8 @@ check_workflow() {
     local file="$1"
     local line_no=0
     local line ref failures=0
-    local uses_re='(^|[[:space:]{,\[?-])["'"'"']?uses["'"'"']?[[:space:]]*:[[:space:]]*([^[:space:],}]+)'
-    local uses_only_re='(^|[[:space:]{,\[?-])["'"'"']?uses["'"'"']?[[:space:]]*:[[:space:]]*$'
+    local uses_re="(^|[[:space:]{,\\[?-])(uses|\"uses\"|'uses')[[:space:]]*:[[:space:]]*([^[:space:],}]+)"
+    local uses_only_re="(^|[[:space:]{,\\[?-])(uses|\"uses\"|'uses')[[:space:]]*:[[:space:]]*$"
     local block_scalar_indent=""
     local pending_uses=false
     local pending_line=0
@@ -134,11 +134,6 @@ check_workflow() {
             continue
         fi
 
-        # Skip shell/command values that might contain the literal text uses:
-        case "$trimmed" in
-            run:*|'- run:'*) continue ;;
-        esac
-
         # A uses key whose value is on the next line
         if [[ "$trimmed" =~ $uses_only_re ]]; then
             pending_uses=true
@@ -164,7 +159,7 @@ check_workflow() {
             local prefix_local="${scan%%"$match"*}"
             local match_start=$((offset + ${#prefix_local}))
             local prefix="${trimmed:0:match_start}"
-            ref="${BASH_REMATCH[2]}"
+            ref="${BASH_REMATCH[3]}"
             scan="${scan#*"$match"}"
             offset=$((match_start + ${#match}))
             ref="${ref//[[:space:]]/}"
@@ -210,9 +205,6 @@ check_workflow() {
                 fi
             done
             [[ -n "$_q" ]] && continue
-            if [[ "$prefix" == *:* && "$prefix" != *","* && "$prefix" != *"{"* && "$prefix" != *"["* ]]; then
-                continue
-            fi
             check_ref "$file" "$line_no" "$ref" || failures=$((failures + 1))
         done
     done < "$file"
