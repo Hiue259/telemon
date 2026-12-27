@@ -7189,6 +7189,13 @@ run_digest() {
 
     # Run all enabled checks (same as normal run)
     run_all_checks
+    if [[ ${#CURR_STATE[@]} -gt 0 ]]; then
+        audit_summary=""
+        for key in "${!CURR_STATE[@]}"; do
+            audit_summary+="${key}=${CURR_STATE[$key]} "
+        done
+        audit_log "check_run" "Digest ran ${#CURR_STATE[@]} check(s): ${audit_summary}"
+    fi
 
     # Restore confirmation count
     CONFIRMATION_COUNT="$saved_confirm_count"
@@ -7852,6 +7859,15 @@ main() {
 
     # Run all checks (respecting ENABLE_ flags)
     run_all_checks
+
+    # Emit one check_run audit record per cycle that actually ran checks (#68)
+    if [[ ${#CURR_STATE[@]} -gt 0 ]]; then
+        audit_summary=""
+        for key in "${!CURR_STATE[@]}"; do
+            audit_summary+="${key}=${CURR_STATE[$key]} "
+        done
+        audit_log "check_run" "Ran ${#CURR_STATE[@]} check(s): ${audit_summary}"
+    fi
 
     # Auto-remediation (after checks, before alerts)
     auto_remediate
