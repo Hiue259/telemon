@@ -3304,10 +3304,11 @@ check_dns_records() {
     fi
 
     local nameserver="${DNS_CHECK_NAMESERVER:-}"
-    local dig_opts="+short +time=3"
-    [[ -n "$nameserver" ]] && dig_opts="@${nameserver} ${dig_opts}"
+    local -a dig_args=(+short +time=3)
+    [[ -n "$nameserver" ]] && dig_args=("@${nameserver}" "${dig_args[@]}")
 
-    # Parse comma-separated records
+    # Parse comma-separated records, restoring IFS for the caller (#70, #83)
+    local saved_ifs="$IFS"
     local IFS=','
     for record in $records; do
         # Parse record format: domain:record_type:expected_value
@@ -3342,38 +3343,38 @@ check_dns_records() {
 
         case "$record_type" in
             A)
-                query_result=$(run_with_timeout 10 dig ${dig_opts} "$domain" A 2>/dev/null | grep -E '^[0-9.]+$' || true)
+                query_result=$(run_with_timeout 10 dig "${dig_args[@]}" "$domain" A 2>/dev/null | grep -E '^[0-9.]+$' || true)
                 ;;
             AAAA)
-                query_result=$(run_with_timeout 10 dig ${dig_opts} "$domain" AAAA 2>/dev/null | grep -E '^[0-9a-fA-F:]+$' || true)
+                query_result=$(run_with_timeout 10 dig "${dig_args[@]}" "$domain" AAAA 2>/dev/null | grep -E '^[0-9a-fA-F:]+$' || true)
                 ;;
             MX)
-                query_result=$(run_with_timeout 10 dig ${dig_opts} "$domain" MX 2>/dev/null | grep -E '^[0-9]+\s' || true)
+                query_result=$(run_with_timeout 10 dig "${dig_args[@]}" "$domain" MX 2>/dev/null | grep -E '^[0-9]+\s' || true)
                 # Extract just the MX server names, ignore priorities
                 query_result=$(echo "$query_result" | sed 's/^[0-9]\+\s\+//' || true)
                 ;;
             TXT)
-                query_result=$(run_with_timeout 10 dig ${dig_opts} "$domain" TXT 2>/dev/null | grep '^"' || true)
+                query_result=$(run_with_timeout 10 dig "${dig_args[@]}" "$domain" TXT 2>/dev/null | grep '^"' || true)
                 # Remove quotes for comparison
                 query_result=$(echo "$query_result" | tr -d '"')
                 ;;
             CNAME)
-                query_result=$(run_with_timeout 10 dig ${dig_opts} "$domain" CNAME 2>/dev/null | grep -E '^[a-zA-Z0-9._-]+\.?$' || true)
+                query_result=$(run_with_timeout 10 dig "${dig_args[@]}" "$domain" CNAME 2>/dev/null | grep -E '^[a-zA-Z0-9._-]+\.?$' || true)
                 ;;
             NS)
-                query_result=$(run_with_timeout 10 dig ${dig_opts} "$domain" NS 2>/dev/null | grep -E '^[a-zA-Z0-9._-]+\.?$' || true)
+                query_result=$(run_with_timeout 10 dig "${dig_args[@]}" "$domain" NS 2>/dev/null | grep -E '^[a-zA-Z0-9._-]+\.?$' || true)
                 ;;
             SOA)
-                query_result=$(run_with_timeout 10 dig ${dig_opts} "$domain" SOA 2>/dev/null | grep -E '^[a-zA-Z0-9._-]+\.' || true)
+                query_result=$(run_with_timeout 10 dig "${dig_args[@]}" "$domain" SOA 2>/dev/null | grep -E '^[a-zA-Z0-9._-]+\.' || true)
                 ;;
             PTR)
-                query_result=$(run_with_timeout 10 dig ${dig_opts} -x "$domain" 2>/dev/null | grep -E '^[a-zA-Z0-9._-]+\.?$' || true)
+                query_result=$(run_with_timeout 10 dig "${dig_args[@]}" -x "$domain" 2>/dev/null | grep -E '^[a-zA-Z0-9._-]+\.?$' || true)
                 ;;
             SRV)
-                query_result=$(run_with_timeout 10 dig ${dig_opts} "$domain" SRV 2>/dev/null | grep -E '^[0-9]+\s' || true)
+                query_result=$(run_with_timeout 10 dig "${dig_args[@]}" "$domain" SRV 2>/dev/null | grep -E '^[0-9]+\s' || true)
                 ;;
             CAA)
-                query_result=$(run_with_timeout 10 dig ${dig_opts} "$domain" CAA 2>/dev/null | grep -E '^[0-9]+\s' || true)
+                query_result=$(run_with_timeout 10 dig "${dig_args[@]}" "$domain" CAA 2>/dev/null | grep -E '^[0-9]+\s' || true)
                 ;;
             *)
                 log "WARN" "DNS record check: unsupported record type '${record_type}'"
@@ -3434,6 +3435,7 @@ check_dns_records() {
 
         check_state_change "$key" "$state" "$detail"
     done
+    IFS="$saved_ifs"
 }
 
 # ===========================================================================
