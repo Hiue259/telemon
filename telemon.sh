@@ -1343,7 +1343,9 @@ flush_warning_digest() {
     # Point at the mechanism so the operator knows why these arrived together
     msg+="%0A<i>Batched warnings; transient ones are dropped. CRITICAL alerts are never batched.</i>"
 
-    if dispatch_with_retry "$msg"; then
+    # Do not queue a failed digest: the buffered warnings are the retry
+    # mechanism, and queueing the rendered digest would deliver it twice (#64).
+    if dispatch_with_retry "$msg" false; then
         safe_write_state_file "$file" "last=${now}"
         log "INFO" "Warning digest dispatched (${count} warning(s))"
         audit_log "alert" "Warning digest dispatched (${count} warning(s))"
@@ -5774,6 +5776,7 @@ retry_alert_queue() {
 
 dispatch_with_retry() {
     local message="$1"
+    local queue_on_failure="${2:-true}"
 
     # First try to send any queued alerts from previous failures
     retry_alert_queue
@@ -5810,8 +5813,13 @@ dispatch_with_retry() {
             log "WARN" "Telegram delivered but email failed — will NOT retry email (configure email retry separately if needed)"
         fi
         audit_log "alert" "Alert dispatched successfully (Telegram primary)"
+        return 0
     else
         # Telegram failed - queue for full retry (all channels)
+        if [[ "$queue_on_failure" == "false" ]]; then
+            log "WARN" "Alert delivery failed (not queued by caller)"
+            return 1
+        fi
         log "WARN" "Alert delivery failed — queuing for retry (Telegram primary channel failed)"
         local existing_queue=""
         if [[ -f "$ALERT_QUEUE_FILE" ]]; then
@@ -5842,6 +5850,7 @@ dispatch_with_retry() {
         safe_write_state_file "$ALERT_QUEUE_FILE" "${existing_queue}${separator}${message}"
         # Audit log failed alert (with queued status)
         audit_log "alert" "Alert delivery failed - queued for retry"
+        return 0
     fi
 }
 
