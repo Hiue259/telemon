@@ -440,10 +440,19 @@ cmd_reset_state() {
 
     # Check if telemon.sh is currently running (lock file held)
     local lock_file="${STATE_FILE}.lock"
+    local lock_pid_file="${lock_file}.pid"
     local lock_dir="${lock_file}.d"
     local is_running=false
     local running_pid=""
-    if [[ -d "$lock_dir" ]]; then
+    # flock holder writes "<pid> <epoch>" to ${STATE_FILE}.lock.pid (#79)
+    if [[ -f "$lock_pid_file" ]]; then
+        running_pid=$(awk '{print $1}' "$lock_pid_file" 2>/dev/null) || running_pid=""
+        if [[ "$running_pid" =~ ^[0-9]+$ ]] && kill -0 "$running_pid" 2>/dev/null; then
+            is_running=true
+        fi
+    fi
+    # mkdir fallback lock stores its pid in lock.d/pid
+    if [[ "$is_running" != "true" ]] && [[ -d "$lock_dir" ]]; then
         running_pid=$(cat "${lock_dir}/pid" 2>/dev/null) || running_pid=""
         if [[ -n "$running_pid" ]] && kill -0 "$running_pid" 2>/dev/null; then
             is_running=true
