@@ -21,6 +21,9 @@ set -euo pipefail
 
 version="${1:-}"
 outdir="${2:-.}"
+# Remember the caller's working directory before changing into the repo: a
+# relative outdir is relative to where the user invoked the script (#81).
+caller_pwd="$PWD"
 
 if [[ -z "$version" ]]; then
     echo "Usage: bash scripts/build-release-archive.sh <version> [outdir]" >&2
@@ -76,6 +79,9 @@ for required in telemon.sh telemon-admin.sh lib/common.sh VERSION; do
     fi
 done
 
+if [[ "$outdir" != /* ]]; then
+    outdir="${caller_pwd}/${outdir}"
+fi
 mkdir -p "$outdir"
 outdir="$(cd "$outdir" && pwd)"
 tar -czf "${outdir}/${pkg_name}.tar.gz" -C "$staging" "$pkg_name"
