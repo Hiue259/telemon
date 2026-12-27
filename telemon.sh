@@ -6485,6 +6485,7 @@ run_validate() {
             for plugin in "$checks_dir"/*; do
                 [[ -f "$plugin" ]] || continue
                 [[ -x "$plugin" ]] || continue
+                [[ -L "$plugin" ]] && continue  # check_plugins skips symlinks
                 plugin_count=$((plugin_count + 1))
             done
             echo "  OK:   ${plugin_count} executable plugin(s) found"
