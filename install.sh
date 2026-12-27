@@ -68,20 +68,45 @@ set_env_value() {
     local env_file="$1"
     local key="$2"
     local value="$3"
-    
-    if grep -q "^${key}=" "$env_file" 2>/dev/null; then
-        # Key exists - update it using awk with proper quoting
-        # Use \x27 to avoid quote escaping issues in awk
-        awk -v k="$key" -v v="$value" 'BEGIN{FS=OFS="="} $1 == k {
-            # Escape any " in the value for proper quoting
-            gsub(/"/, "\\\"", v)
-            print k, "\"" v "\""
-            next
-        } 1' "$env_file" > "${env_file}.tmp" && mv "${env_file}.tmp" "$env_file"
-    else
-        # Key does not exist - append it
-        echo "${key}=\"${value}\"" >> "$env_file"
+
+    # Reject newlines and control characters: an env file is line-oriented and
+    # a stray control byte can corrupt the file or split it into a new line.
+    if [[ "$value" == *$'\n'* || "$value" == *$'\r'* || "$value" =~ [[:cntrl:]] ]]; then
+        log_error "Invalid value for ${key}: newlines and control characters are not allowed"
+        return 1
     fi
+
+    # Escape for a double-quoted assignment so sourcing the file yields the
+    # literal value and never executes command substitution (#93). Backslash
+    # first, then quote, dollar and backtick.
+    local escaped="$value"
+    escaped="${escaped//\\/\\\\}"
+    escaped="${escaped//\"/\\\"}"
+    escaped="${escaped//\$/\\\$}"
+    escaped="${escaped//\`/\\\`}"
+    local line="${key}=\"${escaped}\""
+
+    local tmp_file
+    tmp_file=$(mktemp "${env_file}.XXXXXX") || { log_error "Failed to write ${env_file}"; return 1; }
+    local found=false line_in
+    while IFS= read -r line_in || [[ -n "$line_in" ]]; do
+        if [[ "$line_in" == "${key}="* ]]; then
+            printf '%s\n' "$line" >> "$tmp_file"
+            found=true
+        else
+            printf '%s\n' "$line_in" >> "$tmp_file"
+        fi
+    done < "$env_file"
+    if [[ "$found" == "false" ]]; then
+        printf '%s\n' "$line" >> "$tmp_file"
+    fi
+    chmod 600 "$tmp_file" 2>/dev/null || true
+    if ! mv "$tmp_file" "$env_file"; then
+        rm -f "$tmp_file"
+        log_error "Failed to update ${env_file}"
+        return 1
+    fi
+    return 0
 }
 
 # Set a plain value (for booleans/simple values without quotes)
@@ -164,10 +189,13 @@ parse_arguments() {
         esac
     done
     
-    # Also check environment variables for backward compatibility
-    [[ "${TELEMON_SILENT:-}" == "true" ]] && SILENT_MODE="true"
-    [[ "${TELEMON_SYSTEMD:-}" == "true" ]] && SYSTEMD_MODE="true"
-    [[ "${TELEMON_YES:-}" == "true" ]] && YES_MODE="true"
+    # Also check environment variables for backward compatibility.
+    # Use if-statements, not `[[ ... ]] && VAR=...`: the last statement of a
+    # function determines its status, so an unset TELEMON_YES made
+    # parse_arguments return 1 and aborted the installer under set -e (#57).
+    if [[ "${TELEMON_SILENT:-}" == "true" ]]; then SILENT_MODE="true"; fi
+    if [[ "${TELEMON_SYSTEMD:-}" == "true" ]]; then SYSTEMD_MODE="true"; fi
+    if [[ "${TELEMON_YES:-}" == "true" ]]; then YES_MODE="true"; fi
 }
 
 show_help() {
@@ -371,6 +399,30 @@ configure_existing_env() {
     fi
     if [[ -n "${SERVER_LABEL:-}" ]]; then
         set_env_value "$env_file" "SERVER_LABEL" "$SERVER_LABEL"
+        updated=1
+    fi
+    if [[ -n "${ENABLE_DOCKER:-}" ]]; then
+        local enable_docker="$ENABLE_DOCKER"
+        if [[ "$enable_docker" == "auto" ]]; then
+            if command -v docker &>/dev/null; then enable_docker="true"; else enable_docker="false"; fi
+        fi
+        set_env_value_plain "$env_file" "ENABLE_DOCKER_CONTAINERS" "$enable_docker"
+        updated=1
+    fi
+    if [[ -n "${ENABLE_PM2:-}" ]]; then
+        local enable_pm2="$ENABLE_PM2"
+        if [[ "$enable_pm2" == "auto" ]]; then
+            if command -v pm2 &>/dev/null && command -v python3 &>/dev/null; then enable_pm2="true"; else enable_pm2="false"; fi
+        fi
+        set_env_value_plain "$env_file" "ENABLE_PM2_PROCESSES" "$enable_pm2"
+        updated=1
+    fi
+    if [[ -n "${ENABLE_SITES:-}" ]]; then
+        set_env_value_plain "$env_file" "ENABLE_SITE_MONITOR" "$ENABLE_SITES"
+        updated=1
+    fi
+    if [[ -n "${SITE_URLS:-}" && "${ENABLE_SITES:-false}" == "true" ]]; then
+        set_env_value "$env_file" "CRITICAL_SITES" "$SITE_URLS"
         updated=1
     fi
 
@@ -755,8 +807,9 @@ step_6_setup_cron_legacy() {
                 return 0
             fi
         fi
-        # Remove old entry
-        crontab -l 2>/dev/null | grep -vF "$monitor_script" | crontab -
+        # Remove old entry. `grep -v` exits 1 when the cron job was the only
+        # line; under pipefail that aborted the installer (#58).
+        { crontab -l 2>/dev/null | grep -vF "$monitor_script" || true; } | crontab -
     fi
     
     # Add new cron job

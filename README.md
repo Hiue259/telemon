@@ -215,6 +215,13 @@ prompted setup, clone the repository and run `bash install.sh` from a terminal
 (the installer only prompts when stdin is a terminal, and it never overwrites an
 existing `.env`).
 
+Release archives are published with a `telemon-<version>.sha256` file. Download
+both from the same release and verify the archive before installing:
+
+```bash
+sha256sum -c telemon-<version>.sha256
+```
+
 Or install to a custom directory:
 
 ```bash
@@ -975,7 +982,7 @@ Related files:
 # Run a full monitoring check cycle
 bash telemon.sh
 
-# Validate configuration
+# Validate configuration (exits non-zero on missing credentials or bad thresholds)
 bash telemon.sh --validate
 
 # Validate + send test Telegram message
@@ -1005,6 +1012,11 @@ bash telemon-admin.sh logs            # View last 50 log lines
 bash telemon-admin.sh logs 100        # View last 100 lines
 bash telemon-admin.sh discover        # Auto-discover services
 ```
+
+Telemon refuses to start a monitoring run when `TELEGRAM_BOT_TOKEN` or
+`TELEGRAM_CHAT_ID` is missing or still a placeholder, or when a numeric threshold
+is malformed; `--validate` reports the same errors and exits non-zero. Fix the
+reported `.env` entries before the next run.
 
 ### Update & Uninstall
 

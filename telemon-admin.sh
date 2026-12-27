@@ -238,11 +238,22 @@ cmd_restore() {
 
     # Restore files (with symlink protection via atomic move)
     if [[ -f "${backup_path}/.env" ]]; then
-        # Validate syntax before restoring
-        if ! bash -n "${backup_path}/.env" 2>/dev/null; then
-            echo -e "${RED}ERROR: Backup .env has syntax errors — aborting restore${NC}"
+        # Snapshot the backup once, validate that exact copy as data, then
+        # install it (#94): bash -n only proves shell syntax, and validating a
+        # path that is copied later leaves a window to swap the content.
+        local staged_env
+        staged_env=$(mktemp "${ENV_FILE}.restore.XXXXXX") || {
+            echo -e "${RED}ERROR: Failed to stage backup .env${NC}"
+            exit 1
+        }
+        if ! cp -p "${backup_path}/.env" "$staged_env" 2>/dev/null \
+           || ! bash -n "$staged_env" 2>/dev/null \
+           || ! validate_env_data_file "$staged_env"; then
+            rm -f "$staged_env"
+            echo -e "${RED}ERROR: Backup .env is invalid or contains executable shell — aborting restore${NC}"
             exit 1
         fi
+        chmod 600 "$staged_env" 2>/dev/null || true
         # Backup current config before overwriting
         if [[ -f "$ENV_FILE" ]]; then
             local backup_current="${ENV_FILE}.pre-restore.$(date +%Y%m%d-%H%M%S)"
@@ -250,9 +261,11 @@ cmd_restore() {
             chmod 600 "$backup_current"
             echo "  ✓ Current .env backed up to: $(basename "$backup_current")"
         fi
-        if _atomic_copy_with_protection "${backup_path}/.env" "$ENV_FILE"; then
+        if _atomic_copy_with_protection "$staged_env" "$ENV_FILE"; then
+            rm -f "$staged_env"
             echo "  ✓ Configuration restored"
         else
+            rm -f "$staged_env"
             exit 1
         fi
     fi
@@ -331,9 +344,10 @@ cmd_status() {
     if [[ -f "$ENV_FILE" ]]; then
         echo -e "  ${GREEN}✓ .env file exists${NC}"
         
-        # Check Telegram credentials
-        if grep -q 'TELEGRAM_BOT_TOKEN="your-bot-token' "$ENV_FILE" 2>/dev/null || \
-           grep -q 'TELEGRAM_BOT_TOKEN=""' "$ENV_FILE" 2>/dev/null; then
+        # Check Telegram credentials from the sourced value, matching validate
+        # and handling missing keys, quotes and placeholders the same way (#80)
+        local tg_token="${TELEGRAM_BOT_TOKEN:-}"
+        if [[ -z "$tg_token" || "$tg_token" == "your-bot-token-here" || "$tg_token" == "your-bot-token" ]]; then
             echo -e "  ${RED}✗ Telegram bot token not configured${NC}"
         else
             echo -e "  ${GREEN}✓ Telegram bot token configured${NC}"
@@ -438,10 +452,19 @@ cmd_reset_state() {
 
     # Check if telemon.sh is currently running (lock file held)
     local lock_file="${STATE_FILE}.lock"
+    local lock_pid_file="${lock_file}.pid"
     local lock_dir="${lock_file}.d"
     local is_running=false
     local running_pid=""
-    if [[ -d "$lock_dir" ]]; then
+    # flock holder writes "<pid> <epoch>" to ${STATE_FILE}.lock.pid (#79)
+    if [[ -f "$lock_pid_file" ]]; then
+        running_pid=$(awk '{print $1}' "$lock_pid_file" 2>/dev/null) || running_pid=""
+        if [[ "$running_pid" =~ ^[0-9]+$ ]] && kill -0 "$running_pid" 2>/dev/null; then
+            is_running=true
+        fi
+    fi
+    # mkdir fallback lock stores its pid in lock.d/pid
+    if [[ "$is_running" != "true" ]] && [[ -d "$lock_dir" ]]; then
         running_pid=$(cat "${lock_dir}/pid" 2>/dev/null) || running_pid=""
         if [[ -n "$running_pid" ]] && kill -0 "$running_pid" 2>/dev/null; then
             is_running=true
@@ -459,8 +482,8 @@ cmd_reset_state() {
     # Remove main state file and all related state variants
     # shellcheck disable=SC2046
     for file in $(get_state_file_variants true true false); do
-        if [[ -f "$file" ]]; then
-            rm -f "$file"
+        if [[ -e "$file" || -L "$file" ]]; then
+            rm -rf "$file"
             echo "  ✓ Removed: $(basename "$file")"
         fi
     done
@@ -504,15 +527,19 @@ cmd_validate() {
     else
         echo -e "${GREEN}✓ .env file exists${NC}"
         
-        # Source it to check syntax
-        if bash -n "$ENV_FILE" 2>/dev/null; then
+        # Source a validated snapshot so the content checked is the content run
+        local env_snapshot
+        env_snapshot=$(mktemp) || env_snapshot=""
+        if [[ -n "$env_snapshot" ]] && cp "$ENV_FILE" "$env_snapshot" 2>/dev/null \
+           && bash -n "$env_snapshot" 2>/dev/null && validate_env_data_file "$env_snapshot"; then
             # shellcheck source=/dev/null
-            source "$ENV_FILE"
+            source "$env_snapshot"
             echo -e "${GREEN}✓ .env syntax is valid${NC}"
         else
-            echo -e "${RED}✗ .env has syntax errors${NC}"
+            echo -e "${RED}✗ .env has syntax errors or executable shell content${NC}"
             errors=$((errors + 1))
         fi
+        [[ -n "$env_snapshot" ]] && rm -f "$env_snapshot"
         
         # Check required variables
         if [[ -z "${TELEGRAM_BOT_TOKEN:-}" ]] || \
@@ -1181,55 +1208,63 @@ detect_infrastructure() {
         infra_info+="${GREEN}✓${NC} Proxmox VE detected: $pve_ver"
         infra_info+=$'\n'
 
-        # Discover VMs
+        # Discover VMs. `grep -c` prints 0 and exits 1 when nothing
+        # matches; `|| echo 0` appended a second 0 and broke arithmetic (#59).
+        local vm_ids="" ct_ids=""
         if _cmd_exists qm; then
             local vm_count vm_running vm_stopped
-            vm_count=$(qm list 2>/dev/null | tail -n +2 | wc -l || echo "0")
-            vm_running=$(qm list 2>/dev/null | grep -c "running" || echo "0")
+            vm_count=$(qm list 2>/dev/null | tail -n +2 | wc -l || true)
+            vm_count=$(printf '%s' "$vm_count" | tr -d '[:space:]')
+            [[ "$vm_count" =~ ^[0-9]+$ ]] || vm_count=0
+            vm_running=$(qm list 2>/dev/null | grep -c "running" || true)
+            vm_running=$(printf '%s' "$vm_running" | tr -d '[:space:]')
+            [[ "$vm_running" =~ ^[0-9]+$ ]] || vm_running=0
             vm_stopped=$((vm_count - vm_running))
+            (( vm_stopped < 0 )) && vm_stopped=0
             if [[ "$vm_count" -gt 0 ]]; then
                 infra_info+="  ${GREEN}✓${NC} Virtual machines: $vm_count total ($vm_running running, $vm_stopped stopped)"
                 infra_info+=$'\n'
-
-                # Generate guest list suggestion
-                local vm_ids
-                vm_ids=$(qm list 2>/dev/null | awk 'NR>1 {print "vm:"$1}' | tr '\n' ' ')
-                if [[ -n "$vm_ids" ]]; then
-                    infra_suggestions+="# Proxmox VE guest monitoring"
-                    infra_suggestions+=$'\n'
-                    infra_suggestions+="ENABLE_PROXMOX_GUESTS=true"
-                    infra_suggestions+=$'\n'
-                    infra_suggestions+="CRITICAL_PROXMOX_GUESTS=\"$vm_ids"
-                fi
+                vm_ids=$(qm list 2>/dev/null | awk 'NR>1 {print "vm:"$1}' | tr '\n' ' ' | xargs || true)
             fi
         fi
 
         # Discover LXCs
         if _cmd_exists pct; then
             local ct_count ct_running ct_stopped
-            ct_count=$(pct list 2>/dev/null | tail -n +2 | wc -l || echo "0")
-            ct_running=$(pct list 2>/dev/null | grep -c "running" || echo "0")
+            ct_count=$(pct list 2>/dev/null | tail -n +2 | wc -l || true)
+            ct_count=$(printf '%s' "$ct_count" | tr -d '[:space:]')
+            [[ "$ct_count" =~ ^[0-9]+$ ]] || ct_count=0
+            ct_running=$(pct list 2>/dev/null | grep -c "running" || true)
+            ct_running=$(printf '%s' "$ct_running" | tr -d '[:space:]')
+            [[ "$ct_running" =~ ^[0-9]+$ ]] || ct_running=0
             ct_stopped=$((ct_count - ct_running))
+            (( ct_stopped < 0 )) && ct_stopped=0
             if [[ "$ct_count" -gt 0 ]]; then
                 infra_info+="  ${GREEN}✓${NC} Linux containers: $ct_count total ($ct_running running, $ct_stopped stopped)"
                 infra_info+=$'\n'
-
-                local ct_ids
-                ct_ids=$(pct list 2>/dev/null | awk 'NR>1 {print "ct:"$1}' | tr '\n' ' ')
-                infra_suggestions+=" $ct_ids\""
-                infra_suggestions+=$'\n'
-                # No example CRITICAL_PROXMOX_GUESTS line here: the guest list
-                # above is the one to edit, and repeating the key printed it
-                # twice with two different values (GH #38)
-                infra_suggestions+="# Leave empty to auto-discover all guests, or edit the list above"
-                infra_suggestions+=$'\n\n'
+                ct_ids=$(pct list 2>/dev/null | awk 'NR>1 {print "ct:"$1}' | tr '\n' ' ' | xargs || true)
             fi
+        fi
+
+        # Generate one complete guest list suggestion whether the host has VMs,
+        # containers or both (#60). Previously the closing quote was only added
+        # by the container branch, so VM-only hosts got an unterminated line and
+        # container-only hosts got a stray quote fragment.
+        local guest_ids
+        guest_ids=$(printf '%s %s' "$vm_ids" "$ct_ids" | xargs 2>/dev/null || true)
+        if [[ -n "$guest_ids" ]]; then
+            infra_suggestions+="# Proxmox VE guest monitoring"$'\n'
+            infra_suggestions+="ENABLE_PROXMOX_GUESTS=true"$'\n'
+            infra_suggestions+="CRITICAL_PROXMOX_GUESTS=\"${guest_ids}\""$'\n'
+            infra_suggestions+="# Leave empty to auto-discover all guests, or edit the list above"$'\n\n'
         fi
 
         # Discover storage pools
         if _cmd_exists pvesm; then
             local pool_count
-            pool_count=$(pvesm status 2>/dev/null | tail -n +2 | wc -l || echo "0")
+            pool_count=$(pvesm status 2>/dev/null | tail -n +2 | wc -l || true)
+            pool_count=$(printf '%s' "$pool_count" | tr -d '[:space:]')
+            [[ "$pool_count" =~ ^[0-9]+$ ]] || pool_count=0
             if [[ "$pool_count" -gt 0 ]]; then
                 infra_info+="  ${GREEN}✓${NC} Storage pools: $pool_count"
                 infra_info+=$'\n'
@@ -1273,7 +1308,9 @@ detect_infrastructure() {
     # KVM/QEMU
     if _cmd_exists virsh; then
         local vm_count
-        vm_count=$(virsh list --all 2>/dev/null | grep -c "running" || echo 0)
+        vm_count=$(virsh list --all 2>/dev/null | grep -c "running" || true)
+        vm_count=$(printf '%s' "$vm_count" | tr -d '[:space:]')
+        [[ "$vm_count" =~ ^[0-9]+$ ]] || vm_count=0
         if [[ "$vm_count" -gt 0 ]]; then
             infra_info+="${GREEN}✓${NC} KVM/QEMU virtual machines: $vm_count running"
             infra_info+=$'\n\n'
@@ -1380,7 +1417,9 @@ detect_applications() {
     # CrowdSec
     if _systemd_is_active crowdsec || _cmd_exists cscli; then
         local cs_alerts
-        cs_alerts=$(cscli alerts list 2>/dev/null | grep -c "^\│" 2>/dev/null || echo "?")
+        cs_alerts=$(cscli alerts list 2>/dev/null | grep -c "^\│" 2>/dev/null || true)
+        cs_alerts=$(printf '%s' "${cs_alerts:-}" | tr -d '[:space:]')
+        [[ "$cs_alerts" =~ ^[0-9]+$ ]] || cs_alerts="?"
         app_info+="${GREEN}✓${NC} CrowdSec active (alerts: $cs_alerts)"
         app_info+=$'\n\n'
     fi

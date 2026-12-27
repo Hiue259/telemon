@@ -41,8 +41,10 @@ echo ""
 echo "[1/4] Removing cron job..."
 
 if crontab -l 2>/dev/null | grep -qF "$MONITOR_SCRIPT"; then
-    # Remove telemon lines from crontab
-    crontab -l 2>/dev/null | grep -vF "$MONITOR_SCRIPT" | crontab -
+    # Remove telemon lines from crontab. `grep -v` exits 1 when the only line
+    # was ours; under pipefail that failed the whole pipeline and aborted the
+    # uninstall before it cleaned state (#58).
+    { crontab -l 2>/dev/null | grep -vF "$MONITOR_SCRIPT" || true; } | crontab -
     echo "  Cron job removed."
 else
     echo "  No cron job found."
@@ -125,8 +127,8 @@ if [[ "$FULL_UNINSTALL" == true ]]; then
     # lock were removed, leaving nine sidecars plus the drift baseline behind.
     # shellcheck disable=SC2046
     for file in $(get_state_file_variants true true false); do
-        if [[ -f "$file" ]]; then
-            rm -f "$file"
+        if [[ -e "$file" || -L "$file" ]]; then
+            rm -rf "$file"
             echo "  State file removed: $(basename "$file")"
         fi
     done
@@ -137,7 +139,16 @@ if [[ "$FULL_UNINSTALL" == true ]]; then
         echo "  Drift baseline removed: $(basename "$drift_baseline_dir")"
     fi
     
-    for log in "${SCRIPT_DIR}/telemon.log" "${SCRIPT_DIR}/telemon_cron.log"; do
+    # Remove the configured log plus the default and cron logs, and every
+    # rotated sibling (#82). A relative LOG_FILE is relative to the install
+    # directory, where cron runs telemon.sh from.
+    log_targets=("${LOG_FILE:-}" "${SCRIPT_DIR}/telemon.log" "${SCRIPT_DIR}/telemon_cron.log")
+    seen_logs=" "
+    for log in "${log_targets[@]}"; do
+        [[ -z "$log" ]] && continue
+        [[ "$log" != /* ]] && log="${SCRIPT_DIR}/${log}"
+        case "$seen_logs" in *" ${log} "*) continue ;; esac
+        seen_logs+="${log} "
         if [[ -f "$log" ]]; then
             rm -f "$log"
             # Remove rotated logs too

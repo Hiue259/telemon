@@ -14,6 +14,19 @@ jobs:
     steps:
     - uses: actions/checkout@v5
 
+    # Refuse to publish a tag whose scripts cannot even parse. The CI job
+    # already checks pushes, but a tag can point at a revision CI never saw.
+    - name: Validate release revision
+      run: |
+        set -euo pipefail
+        bash -n telemon.sh
+        bash -n telemon-admin.sh
+        bash -n install.sh
+        bash -n uninstall.sh
+        bash -n update.sh
+        bash -n lib/common.sh
+        bash scripts/check-actions-pinned.sh
+
     # Packaging lives in scripts/build-release-archive.sh — single source of
     # truth, also built and smoke-tested by the CI "Release Artifact Check"
     # job. (An inline `cp` list used to omit lib/common.sh, so every published
@@ -27,6 +40,7 @@ jobs:
         files: |
           telemon-*.tar.gz
           telemon-*.zip
+          telemon-*.sha256
         generate_release_notes: true
         draft: false
         prerelease: false

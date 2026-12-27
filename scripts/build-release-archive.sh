@@ -21,6 +21,9 @@ set -euo pipefail
 
 version="${1:-}"
 outdir="${2:-.}"
+# Remember the caller's working directory before changing into the repo: a
+# relative outdir is relative to where the user invoked the script (#81).
+caller_pwd="$PWD"
 
 if [[ -z "$version" ]]; then
     echo "Usage: bash scripts/build-release-archive.sh <version> [outdir]" >&2
@@ -76,6 +79,9 @@ for required in telemon.sh telemon-admin.sh lib/common.sh VERSION; do
     fi
 done
 
+if [[ "$outdir" != /* ]]; then
+    outdir="${caller_pwd}/${outdir}"
+fi
 mkdir -p "$outdir"
 outdir="$(cd "$outdir" && pwd)"
 tar -czf "${outdir}/${pkg_name}.tar.gz" -C "$staging" "$pkg_name"
@@ -86,4 +92,24 @@ if command -v zip &>/dev/null; then
     echo "Built ${outdir}/${pkg_name}.zip"
 else
     echo "WARN: zip not installed — skipping ${pkg_name}.zip" >&2
+fi
+
+# Publish SHA-256 digests next to the archives so a consumer can verify what
+# they downloaded (#75).
+checksum_file="${outdir}/${pkg_name}.sha256"
+: > "$checksum_file"
+for archive in "${pkg_name}.tar.gz" "${pkg_name}.zip"; do
+    [[ -f "${outdir}/${archive}" ]] || continue
+    if command -v sha256sum &>/dev/null; then
+        (cd "$outdir" && sha256sum "$archive") >> "$checksum_file"
+    elif command -v shasum &>/dev/null; then
+        (cd "$outdir" && shasum -a 256 "$archive") >> "$checksum_file"
+    else
+        echo "WARN: no SHA-256 tool found — skipping checksum generation" >&2
+        rm -f "$checksum_file"
+        break
+    fi
+done
+if [[ -s "$checksum_file" ]]; then
+    echo "Built ${checksum_file}"
 fi

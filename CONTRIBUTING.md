@@ -61,7 +61,7 @@ sudo dnf install ShellCheck
 # Optional: Add pre-commit hook for shellcheck
 cat > .git/hooks/pre-commit << 'EOF'
 #!/bin/bash
-shellcheck telemon.sh install.sh uninstall.sh update.sh telemon-admin.sh || exit 1
+shellcheck telemon.sh install.sh uninstall.sh update.sh telemon-admin.sh lib/common.sh || exit 1
 EOF
 chmod +x .git/hooks/pre-commit
 ```
@@ -113,6 +113,7 @@ bash -n install.sh
 bash -n uninstall.sh
 bash -n update.sh
 bash -n telemon-admin.sh
+bash -n lib/common.sh
 ```
 
 ### ShellCheck
@@ -120,7 +121,7 @@ bash -n telemon-admin.sh
 Run shellcheck on all scripts:
 
 ```bash
-shellcheck telemon.sh install.sh uninstall.sh update.sh telemon-admin.sh
+shellcheck telemon.sh install.sh uninstall.sh update.sh telemon-admin.sh lib/common.sh
 ```
 
 ### GitHub Actions pinning

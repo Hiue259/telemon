@@ -46,10 +46,17 @@ if [[ ! -f "$ENV_FILE" ]]; then
     echo "FATAL: .env not found at ${ENV_FILE}" >&2
     exit 1
 fi
-# SECURITY: .env is sourced as bash code — it is a trust boundary.
-# Ensure .env is owned by the correct user and has 600 permissions.
+# SECURITY: .env is sourced as bash code — it is a trust boundary. Snapshot it,
+# validate the snapshot as data-only content, and source the same bytes (#94).
+ENV_SNAPSHOT=$(mktemp) || { echo "FATAL: could not stage .env for validation" >&2; exit 1; }
+if ! cp "$ENV_FILE" "$ENV_SNAPSHOT" 2>/dev/null || ! validate_env_data_file "$ENV_SNAPSHOT"; then
+    rm -f "$ENV_SNAPSHOT"
+    echo "FATAL: .env contains executable shell or unsafe content — refusing to start (${ENV_FILE})" >&2
+    exit 1
+fi
 # shellcheck source=/dev/null
-source "$ENV_FILE"
+source "$ENV_SNAPSHOT"
+rm -f "$ENV_SNAPSHOT"
 
 STATE_FILE="${STATE_FILE:-/tmp/telemon_sys_alert_state}"
 
@@ -398,6 +405,14 @@ migrate_state_file() {
             elif cp "$current_state" "$new_state" 2>/dev/null && chmod 600 "$new_state" 2>/dev/null; then
                 log "INFO" "State file auto-migrated from /tmp to persistent location: ${new_state}"
                 log "INFO" "Update STATE_FILE in .env to: STATE_FILE=\"${new_state}\" to prevent re-alerts on reboot"
+                # Carry the sidecars with the main state so a queued alert
+                # or warning buffer is not orphaned by the move.
+                local suffix
+                for suffix in .cooldown .queue .escalation .integrity .net .detail .trend .drift .iowait .cpu_busy .lxc_cpu .flap .flaphold .warndigest; do
+                    if [[ -f "${current_state}${suffix}" && ! -f "${new_state}${suffix}" ]]; then
+                        cp -p "${current_state}${suffix}" "${new_state}${suffix}" 2>/dev/null || true
+                    fi
+                done
                 # Update runtime variable (but not the config file)
                 export STATE_FILE="$new_state"
             fi
@@ -593,8 +608,14 @@ check_threshold_pair() {
     if ! is_valid_number "$warn"; then
         log "ERROR" "Invalid ${name}_THRESHOLD_WARN: '${warn}' must be a positive integer"
         errors=true
+    elif [[ "$warn" == "0" && "$name" != "PROXMOX_TASK" && "$name" != "DB_SQLITE_SIZE" ]]; then
+        log "ERROR" "Invalid ${name}_THRESHOLD_WARN: '${warn}' must be a positive integer"
+        errors=true
     fi
     if ! is_valid_number "$crit"; then
+        log "ERROR" "Invalid ${name}_THRESHOLD_CRIT: '${crit}' must be a positive integer"
+        errors=true
+    elif [[ "$crit" == "0" && "$name" != "DB_SQLITE_SIZE" ]]; then
         log "ERROR" "Invalid ${name}_THRESHOLD_CRIT: '${crit}' must be a positive integer"
         errors=true
     fi
@@ -617,9 +638,9 @@ validate_thresholds() {
     local has_errors=false
     
     # Validate all threshold pairs
-    check_threshold_pair "CPU" "${CPU_THRESHOLD_WARN:-70}" "${CPU_THRESHOLD_CRIT:-80}" || has_errors=true
-    check_threshold_pair "MEM" "${MEM_THRESHOLD_WARN:-15}" "${MEM_THRESHOLD_CRIT:-10}" "true" || has_errors=true
-    check_threshold_pair "DISK" "${DISK_THRESHOLD_WARN:-85}" "${DISK_THRESHOLD_CRIT:-90}" || has_errors=true
+    check_threshold_pair "CPU" "${CPU_THRESHOLD_WARN-70}" "${CPU_THRESHOLD_CRIT-80}" || has_errors=true
+    check_threshold_pair "MEM" "${MEM_THRESHOLD_WARN-15}" "${MEM_THRESHOLD_CRIT-10}" "true" || has_errors=true
+    check_threshold_pair "DISK" "${DISK_THRESHOLD_WARN-85}" "${DISK_THRESHOLD_CRIT-90}" || has_errors=true
     # Optional disk hysteresis deadband, in percentage points (0 = disabled)
     if ! is_valid_number "${DISK_HYSTERESIS_PCT:-0}"; then
         log "ERROR" "Invalid DISK_HYSTERESIS_PCT: '${DISK_HYSTERESIS_PCT}' must be a non-negative integer"
@@ -646,29 +667,25 @@ validate_thresholds() {
             has_errors=true
         }
     done
-    check_threshold_pair "SWAP" "${SWAP_THRESHOLD_WARN:-50}" "${SWAP_THRESHOLD_CRIT:-80}" || has_errors=true
-    check_threshold_pair "IOWAIT" "${IOWAIT_THRESHOLD_WARN:-30}" "${IOWAIT_THRESHOLD_CRIT:-50}" || has_errors=true
-    check_threshold_pair "ZOMBIE" "${ZOMBIE_THRESHOLD_WARN:-5}" "${ZOMBIE_THRESHOLD_CRIT:-20}" || has_errors=true
+    check_threshold_pair "SWAP" "${SWAP_THRESHOLD_WARN-50}" "${SWAP_THRESHOLD_CRIT-80}" || has_errors=true
+    check_threshold_pair "IOWAIT" "${IOWAIT_THRESHOLD_WARN-30}" "${IOWAIT_THRESHOLD_CRIT-50}" || has_errors=true
+    check_threshold_pair "ZOMBIE" "${ZOMBIE_THRESHOLD_WARN-5}" "${ZOMBIE_THRESHOLD_CRIT-20}" || has_errors=true
     
     # Extended check thresholds (only validate if check is enabled)
-    [[ "${ENABLE_TEMP_CHECK:-false}" == "true" ]] && { check_threshold_pair "TEMP" "${TEMP_THRESHOLD_WARN:-75}" "${TEMP_THRESHOLD_CRIT:-90}" || has_errors=true; }
+    [[ "${ENABLE_TEMP_CHECK:-false}" == "true" ]] && { check_threshold_pair "TEMP" "${TEMP_THRESHOLD_WARN-75}" "${TEMP_THRESHOLD_CRIT-90}" || has_errors=true; }
     [[ "${ENABLE_GPU_CHECK:-false}" == "true" ]] && {
-        check_threshold_pair "GPU_TEMP" "${GPU_TEMP_THRESHOLD_WARN:-80}" "${GPU_TEMP_THRESHOLD_CRIT:-95}" || has_errors=true
+        check_threshold_pair "GPU_TEMP" "${GPU_TEMP_THRESHOLD_WARN-80}" "${GPU_TEMP_THRESHOLD_CRIT-95}" || has_errors=true
         # Intel GPU specific thresholds (log warnings but don't fail - may not be on Intel)
-        if ! check_threshold_pair "GPU_INTEL_UTIL" "${GPU_INTEL_UTIL_THRESHOLD_WARN:-80}" "${GPU_INTEL_UTIL_THRESHOLD_CRIT:-95}"; then
-            log "WARN" "GPU_INTEL_UTIL thresholds invalid — ignored if not using Intel GPU"
-        fi
-        if ! check_threshold_pair "GPU_INTEL_TEMP" "${GPU_INTEL_TEMP_THRESHOLD_WARN:-80}" "${GPU_INTEL_TEMP_THRESHOLD_CRIT:-95}"; then
-            log "WARN" "GPU_INTEL_TEMP thresholds invalid — ignored if not using Intel GPU"
-        fi
+        check_threshold_pair "GPU_INTEL_UTIL" "${GPU_INTEL_UTIL_THRESHOLD_WARN-80}" "${GPU_INTEL_UTIL_THRESHOLD_CRIT-95}" || has_errors=true
+        check_threshold_pair "GPU_INTEL_TEMP" "${GPU_INTEL_TEMP_THRESHOLD_WARN-80}" "${GPU_INTEL_TEMP_THRESHOLD_CRIT-95}" || has_errors=true
     }
-    [[ "${ENABLE_NETWORK_CHECK:-false}" == "true" ]] && { check_threshold_pair "NETWORK" "${NETWORK_THRESHOLD_WARN:-800}" "${NETWORK_THRESHOLD_CRIT:-950}" || has_errors=true; }
-    [[ "${ENABLE_UPS_CHECK:-false}" == "true" ]] && { check_threshold_pair "UPS" "${UPS_THRESHOLD_WARN:-30}" "${UPS_THRESHOLD_CRIT:-10}" "true" || has_errors=true; }
-    [[ "${ENABLE_NVME_CHECK:-false}" == "true" ]] && { check_threshold_pair "NVME_TEMP" "${NVME_TEMP_THRESHOLD_WARN:-70}" "${NVME_TEMP_THRESHOLD_CRIT:-80}" || has_errors=true; }
+    [[ "${ENABLE_NETWORK_CHECK:-false}" == "true" ]] && { check_threshold_pair "NETWORK" "${NETWORK_THRESHOLD_WARN-800}" "${NETWORK_THRESHOLD_CRIT-950}" || has_errors=true; }
+    [[ "${ENABLE_UPS_CHECK:-false}" == "true" ]] && { check_threshold_pair "UPS" "${UPS_THRESHOLD_WARN-30}" "${UPS_THRESHOLD_CRIT-10}" "true" || has_errors=true; }
+    [[ "${ENABLE_NVME_CHECK:-false}" == "true" ]] && { check_threshold_pair "NVME_TEMP" "${NVME_TEMP_THRESHOLD_WARN-70}" "${NVME_TEMP_THRESHOLD_CRIT-80}" || has_errors=true; }
 
     # Proxmox VE thresholds
-    [[ "${ENABLE_PROXMOX_STORAGE:-false}" == "true" ]] && { check_threshold_pair "PROXMOX_STORAGE" "${PROXMOX_STORAGE_WARN:-85}" "${PROXMOX_STORAGE_CRIT:-95}" || has_errors=true; }
-    [[ "${ENABLE_PROXMOX_TASKS:-false}" == "true" ]] && { check_threshold_pair "PROXMOX_TASK" "${PROXMOX_TASK_WARN:-0}" "${PROXMOX_TASK_CRIT:-1}" || has_errors=true; }
+    [[ "${ENABLE_PROXMOX_STORAGE:-false}" == "true" ]] && { check_threshold_pair "PROXMOX_STORAGE" "${PROXMOX_STORAGE_WARN-85}" "${PROXMOX_STORAGE_CRIT-95}" || has_errors=true; }
+    [[ "${ENABLE_PROXMOX_TASKS:-false}" == "true" ]] && { check_threshold_pair "PROXMOX_TASK" "${PROXMOX_TASK_WARN-0}" "${PROXMOX_TASK_CRIT-1}" || has_errors=true; }
 
     # Validate SQLite size thresholds if database checks are enabled and SQLite paths are configured
     if [[ "${ENABLE_DATABASE_CHECKS:-false}" == "true" ]] && [[ -n "${DB_SQLITE_PATHS:-}" ]]; then
@@ -689,20 +706,40 @@ validate_thresholds() {
         has_errors=true
     fi
     
-    # Validate ping threshold
-    if ! is_valid_number "${PING_FAIL_THRESHOLD:-3}"; then
+    # Validate ping threshold (zero is not a threshold: it would alert on a
+    # healthy connection or skip pinging entirely, #66)
+    if ! is_valid_number "${PING_FAIL_THRESHOLD:-3}" || [[ "${PING_FAIL_THRESHOLD:-3}" -lt 1 ]]; then
         log "ERROR" "Invalid PING_FAIL_THRESHOLD: '${PING_FAIL_THRESHOLD}' must be a positive integer"
         has_errors=true
     fi
-    if ! is_valid_number "${PING_WARN_FAIL_THRESHOLD:-1}"; then
+    if ! is_valid_number "${PING_WARN_FAIL_THRESHOLD:-1}" || [[ "${PING_WARN_FAIL_THRESHOLD:-1}" -lt 1 ]]; then
         log "ERROR" "Invalid PING_WARN_FAIL_THRESHOLD: '${PING_WARN_FAIL_THRESHOLD}' must be a positive integer"
         has_errors=true
     fi
     
     if [[ "$has_errors" == "true" ]]; then
         log "ERROR" "Configuration validation failed - please fix .env file"
-        # Don't exit, just warn - thresholds have defaults
+        return 1
     fi
+    return 0
+}
+
+# Startup configuration gate (#73): refuse to monitor with missing required
+# credentials or malformed thresholds instead of running with silent fallbacks.
+validate_startup_config() {
+    local ok=true
+    if [[ -z "${TELEGRAM_BOT_TOKEN:-}" || "${TELEGRAM_BOT_TOKEN:-}" == "your-bot-token-here" || "${TELEGRAM_BOT_TOKEN:-}" == "your-bot-token" ]]; then
+        log "ERROR" "FATAL: TELEGRAM_BOT_TOKEN is not configured — set it in ${ENV_FILE}"
+        ok=false
+    fi
+    if [[ -z "${TELEGRAM_CHAT_ID:-}" || "${TELEGRAM_CHAT_ID:-}" == "your-chat-id-here" || "${TELEGRAM_CHAT_ID:-}" == "your-chat-id" ]]; then
+        log "ERROR" "FATAL: TELEGRAM_CHAT_ID is not configured — set it in ${ENV_FILE}"
+        ok=false
+    fi
+    if ! validate_thresholds; then
+        ok=false
+    fi
+    [[ "$ok" == "true" ]]
 }
 
 # ---------------------------------------------------------------------------
@@ -1343,7 +1380,9 @@ flush_warning_digest() {
     # Point at the mechanism so the operator knows why these arrived together
     msg+="%0A<i>Batched warnings; transient ones are dropped. CRITICAL alerts are never batched.</i>"
 
-    if dispatch_with_retry "$msg"; then
+    # Do not queue a failed digest: the buffered warnings are the retry
+    # mechanism, and queueing the rendered digest would deliver it twice (#64).
+    if dispatch_with_retry "$msg" false; then
         safe_write_state_file "$file" "last=${now}"
         log "INFO" "Warning digest dispatched (${count} warning(s))"
         audit_log "alert" "Warning digest dispatched (${count} warning(s))"
@@ -1456,11 +1495,12 @@ check_state_change() {
                     # One actionable message instead of N alert pairs
                     ALERTS+="${FLAP_NOTICE}"
                     emitted=true
-                elif [[ "${ALERT_WARNINGS_VIA_DIGEST:-false}" == "true" && "$new_state" == "WARNING" ]]; then
-                    # Buffered, not sent — flushed hourly at most (GH #49)
+                elif [[ "${ALERT_WARNINGS_VIA_DIGEST:-false}" == "true" && "$new_state" == "WARNING" && "${TELEMON_FIRST_RUN_ACTIVE:-false}" != "true" ]]; then
+                    # Buffered, not sent — flushed hourly at most (GH #49).
+                    # First-run warnings go only in the bootstrap message (#61).
                     warn_digest_add "$key" "$detail" "$now_epoch" \
                         && log "DEBUG" "Warning digest: buffered ${key}"
-                elif [[ "${ALERT_WARNINGS_VIA_DIGEST:-false}" == "true" && "$new_state" == "OK" ]] \
+                elif [[ "${ALERT_WARNINGS_VIA_DIGEST:-false}" == "true" && "$new_state" == "OK" && "${TELEMON_FIRST_RUN_ACTIVE:-false}" != "true" ]] \
                         && warn_digest_remove "$key"; then
                     # Resolved before the flush — this transient never reached
                     # the operator, so stay quiet instead of sending "OK".
@@ -1694,7 +1734,7 @@ check_prediction() {
         # horizon + hysteresis, so a prediction hovering near the boundary
         # does not flap WARNING/OK. (The slope<0 / no-prediction paths above
         # still resolve immediately: a reversed trend is a genuine recovery.)
-        local hysteresis_hours="${PREDICT_HYSTERESIS_HOURS:-0}"
+        local hysteresis_hours="${PREDICT_HYSTERESIS_HOURS:-2}"
         if [[ "$hysteresis_hours" =~ ^[0-9]+$ ]] && [[ "$hysteresis_hours" -gt 0 ]] && [[ "${PREV_STATE[$key]:-OK}" == "WARNING" ]]; then
             local past_deadband
             past_deadband=$(awk -v h="$hours_to_full" -v hz="$horizon_hours" -v hy="$hysteresis_hours" \
@@ -1741,18 +1781,19 @@ check_threshold() {
     local warn_detail="${7:-}"
     local crit_detail="${8:-}"
     
-    # Validate numeric inputs using standardized helper
+    # Validate numeric inputs using standardized helper. Invalid input is
+    # refused rather than silently replaced with a 100 threshold (#73).
     if ! is_valid_number "$value"; then
         log "WARN" "check_threshold: value '${value}' is not numeric for key '${key}'"
-        value=0
+        return 1
     fi
     if ! is_valid_number "$warn"; then
         log "WARN" "check_threshold: warn threshold '${warn}' is not numeric for key '${key}'"
-        warn=100
+        return 1
     fi
     if ! is_valid_number "$crit"; then
         log "WARN" "check_threshold: crit threshold '${crit}' is not numeric for key '${key}'"
-        crit=100
+        return 1
     fi
     
     # Default warn_detail and crit_detail if not provided
@@ -1904,7 +1945,7 @@ check_cpu() {
     
     # Capture top processes if CPU is under stress
     if [[ "${THRESHOLD_STATE:-OK}" == "WARNING" || "${THRESHOLD_STATE:-OK}" == "CRITICAL" ]]; then
-        TOP_PROCESSES_INFO=$(get_top_processes "${TOP_PROCESS_COUNT:-3}" "cpu")
+        TOP_PROCESSES_INFO=$(get_top_processes "${TOP_PROCESS_COUNT:-5}" "cpu")
     fi
 }
 
@@ -2004,7 +2045,7 @@ check_memory() {
 
     # Capture top processes if memory is under stress
     if [[ "${THRESHOLD_STATE:-OK}" == "WARNING" || "${THRESHOLD_STATE:-OK}" == "CRITICAL" ]]; then
-        TOP_PROCESSES_INFO=$(get_top_processes "${TOP_PROCESS_COUNT:-3}" "mem")
+        TOP_PROCESSES_INFO=$(get_top_processes "${TOP_PROCESS_COUNT:-5}" "mem")
     fi
 }
 
@@ -2133,6 +2174,24 @@ check_disk() {
 # ===========================================================================
 # CHECK: Internet Connectivity
 # ===========================================================================
+# Validate PING_TARGET: a hostname/IPv4 or an IPv6 literal (optionally in
+# brackets), never shell metacharacters (#65).
+is_valid_ping_target() {
+    local target="$1"
+    [[ -z "$target" ]] && return 1
+    if [[ "$target" =~ ^[a-zA-Z0-9._-]+$ ]]; then
+        return 0
+    fi
+    local bare="$target"
+    if [[ "$bare" == \[*\] ]]; then
+        bare="${bare#[}"
+        bare="${bare%]}"
+    fi
+    [[ "$bare" == *:* ]] || return 1
+    [[ "$bare" =~ ^[0-9a-fA-F:]+$ ]] || return 1
+    expand_ipv6 "$bare" >/dev/null 2>&1
+}
+
 check_internet() {
     if ! command -v ping &>/dev/null; then
         log "WARN" "check_internet: ping not found — skipping (install iputils-ping for internet checks)"
@@ -2144,14 +2203,14 @@ check_internet() {
         return
     fi
     # SECURITY: Validate target is a valid hostname/IP (prevent command injection)
-    if ! is_valid_hostname "$target"; then
+    if ! is_valid_ping_target "$target"; then
         log "WARN" "check_internet: PING_TARGET '${target}' contains invalid characters — skipping"
         return
     fi
-    # Additional validation: reject shell metacharacters
-    if [[ "$target" == *"$"* || "$target" == *";"* ]]; then
-        log "WARN" "check_internet: PING_TARGET '${target}' contains unsafe characters — skipping"
-        return
+    local ping_target="$target"
+    if [[ "$ping_target" == \[*\] ]]; then
+        ping_target="${ping_target#[}"
+        ping_target="${ping_target%]}"
     fi
     # Default to 3 — bare expansion crashed under `set -u` when .env did not
     # define PING_FAIL_THRESHOLD (run died mid-way, all later checks skipped)
@@ -2159,6 +2218,10 @@ check_internet() {
     if ! is_valid_number "$fail_threshold"; then
         log "WARN" "check_internet: PING_FAIL_THRESHOLD '${fail_threshold}' is not numeric — skipping"
         return
+    fi
+    if (( fail_threshold < 1 )); then
+        log "WARN" "check_internet: PING_FAIL_THRESHOLD '${fail_threshold}' must be positive — using 1"
+        fail_threshold=1
     fi
     
     # Wrap entire ping check in timeout to prevent indefinite hanging
@@ -2174,7 +2237,7 @@ check_internet() {
             fi
         done
         echo "$count"
-    ' _ "$target" "$fail_threshold" 2>/dev/null) || ping_result=""
+    ' _ "$ping_target" "$fail_threshold" 2>/dev/null) || ping_result=""
     
     # Validate result is numeric
     if is_valid_number "$ping_result"; then
@@ -2194,7 +2257,7 @@ check_internet() {
     # many failed pings are required before the intermittent WARNING fires
     # (default 1 keeps the historical behaviour; raise it on lossy links).
     local warn_fail_min="${PING_WARN_FAIL_THRESHOLD:-1}"
-    if ! is_valid_number "$warn_fail_min"; then
+    if ! is_valid_number "$warn_fail_min" || (( warn_fail_min < 1 )); then
         warn_fail_min=1
     fi
     if (( warn_fail_min > fail_threshold )); then
@@ -3270,10 +3333,11 @@ check_dns_records() {
     fi
 
     local nameserver="${DNS_CHECK_NAMESERVER:-}"
-    local dig_opts="+short +time=3"
-    [[ -n "$nameserver" ]] && dig_opts="@${nameserver} ${dig_opts}"
+    local -a dig_args=(+short +time=3)
+    [[ -n "$nameserver" ]] && dig_args=("@${nameserver}" "${dig_args[@]}")
 
-    # Parse comma-separated records
+    # Parse comma-separated records, restoring IFS for the caller (#70, #83)
+    local saved_ifs="$IFS"
     local IFS=','
     for record in $records; do
         # Parse record format: domain:record_type:expected_value
@@ -3308,38 +3372,38 @@ check_dns_records() {
 
         case "$record_type" in
             A)
-                query_result=$(run_with_timeout 10 dig ${dig_opts} "$domain" A 2>/dev/null | grep -E '^[0-9.]+$' || true)
+                query_result=$(run_with_timeout 10 dig "${dig_args[@]}" "$domain" A 2>/dev/null | grep -E '^[0-9.]+$' || true)
                 ;;
             AAAA)
-                query_result=$(run_with_timeout 10 dig ${dig_opts} "$domain" AAAA 2>/dev/null | grep -E '^[0-9a-fA-F:]+$' || true)
+                query_result=$(run_with_timeout 10 dig "${dig_args[@]}" "$domain" AAAA 2>/dev/null | grep -E '^[0-9a-fA-F:]+$' || true)
                 ;;
             MX)
-                query_result=$(run_with_timeout 10 dig ${dig_opts} "$domain" MX 2>/dev/null | grep -E '^[0-9]+\s' || true)
+                query_result=$(run_with_timeout 10 dig "${dig_args[@]}" "$domain" MX 2>/dev/null | grep -E '^[0-9]+\s' || true)
                 # Extract just the MX server names, ignore priorities
                 query_result=$(echo "$query_result" | sed 's/^[0-9]\+\s\+//' || true)
                 ;;
             TXT)
-                query_result=$(run_with_timeout 10 dig ${dig_opts} "$domain" TXT 2>/dev/null | grep '^"' || true)
+                query_result=$(run_with_timeout 10 dig "${dig_args[@]}" "$domain" TXT 2>/dev/null | grep '^"' || true)
                 # Remove quotes for comparison
                 query_result=$(echo "$query_result" | tr -d '"')
                 ;;
             CNAME)
-                query_result=$(run_with_timeout 10 dig ${dig_opts} "$domain" CNAME 2>/dev/null | grep -E '^[a-zA-Z0-9._-]+\.?$' || true)
+                query_result=$(run_with_timeout 10 dig "${dig_args[@]}" "$domain" CNAME 2>/dev/null | grep -E '^[a-zA-Z0-9._-]+\.?$' || true)
                 ;;
             NS)
-                query_result=$(run_with_timeout 10 dig ${dig_opts} "$domain" NS 2>/dev/null | grep -E '^[a-zA-Z0-9._-]+\.?$' || true)
+                query_result=$(run_with_timeout 10 dig "${dig_args[@]}" "$domain" NS 2>/dev/null | grep -E '^[a-zA-Z0-9._-]+\.?$' || true)
                 ;;
             SOA)
-                query_result=$(run_with_timeout 10 dig ${dig_opts} "$domain" SOA 2>/dev/null | grep -E '^[a-zA-Z0-9._-]+\.' || true)
+                query_result=$(run_with_timeout 10 dig "${dig_args[@]}" "$domain" SOA 2>/dev/null | grep -E '^[a-zA-Z0-9._-]+\.' || true)
                 ;;
             PTR)
-                query_result=$(run_with_timeout 10 dig ${dig_opts} -x "$domain" 2>/dev/null | grep -E '^[a-zA-Z0-9._-]+\.?$' || true)
+                query_result=$(run_with_timeout 10 dig "${dig_args[@]}" -x "$domain" 2>/dev/null | grep -E '^[a-zA-Z0-9._-]+\.?$' || true)
                 ;;
             SRV)
-                query_result=$(run_with_timeout 10 dig ${dig_opts} "$domain" SRV 2>/dev/null | grep -E '^[0-9]+\s' || true)
+                query_result=$(run_with_timeout 10 dig "${dig_args[@]}" "$domain" SRV 2>/dev/null | grep -E '^[0-9]+\s' || true)
                 ;;
             CAA)
-                query_result=$(run_with_timeout 10 dig ${dig_opts} "$domain" CAA 2>/dev/null | grep -E '^[0-9]+\s' || true)
+                query_result=$(run_with_timeout 10 dig "${dig_args[@]}" "$domain" CAA 2>/dev/null | grep -E '^[0-9]+\s' || true)
                 ;;
             *)
                 log "WARN" "DNS record check: unsupported record type '${record_type}'"
@@ -3400,6 +3464,7 @@ check_dns_records() {
 
         check_state_change "$key" "$state" "$detail"
     done
+    IFS="$saved_ifs"
 }
 
 # ===========================================================================
@@ -4237,8 +4302,8 @@ build_drift_detail() {
 
             if [[ -n "$diff_output" ]]; then
                 # Truncate to max lines
-                local line_count
-                line_count=$(printf '%s' "$diff_output" | wc -l)
+                local diff_line_total
+                diff_line_total=$(printf '%s' "$diff_output" | wc -l)
                 local truncated_diff
                 truncated_diff=$(printf '%s' "$diff_output" | head -n "$max_diff_lines")
 
@@ -4250,8 +4315,8 @@ build_drift_detail() {
                 detail+="${safe_diff}"
                 detail+="</pre>"
 
-                if [[ "$line_count" -gt "$max_diff_lines" ]]; then
-                    detail+="%0A<i>(truncated: showing ${max_diff_lines} of ${line_count} lines)</i>"
+                if [[ "$diff_line_total" -gt "$max_diff_lines" ]]; then
+                    detail+="%0A<i>(truncated: showing ${max_diff_lines} of ${diff_line_total} lines)</i>"
                 fi
                 detail+="%0A"
             fi
@@ -5745,12 +5810,21 @@ send_heartbeat() {
 # If dispatch fails, queue to a file and retry on next cycle
 # ===========================================================================
 ALERT_QUEUE_FILE="${STATE_FILE:-/tmp/telemon_sys_alert_state}.queue"
+# Retry the on-disk queue at most once per process/cycle (#86): main() calls
+# retry_alert_queue and dispatch_with_retry calls it too, which used to deliver
+# a queued alert twice in the same run when the first retry timed out.
+_ALERT_QUEUE_RETRIED=false
 
 # Retry any queued alerts from previous cycles. Called unconditionally at the
 # start of every dispatch phase (and from dispatch_with_retry for bootstrap), so
 # a failed Telegram alert cannot sit undelivered indefinitely just because no
 # NEW alert ever fires afterwards.
 retry_alert_queue() {
+    if [[ "${_ALERT_QUEUE_RETRIED:-false}" == "true" ]]; then
+        return 0
+    fi
+    _ALERT_QUEUE_RETRIED=true
+
     # Export hostname for all dispatchers
     export TELEMON_HOSTNAME
     TELEMON_HOSTNAME="$(hostname)"
@@ -5774,6 +5848,7 @@ retry_alert_queue() {
 
 dispatch_with_retry() {
     local message="$1"
+    local queue_on_failure="${2:-true}"
 
     # First try to send any queued alerts from previous failures
     retry_alert_queue
@@ -5810,8 +5885,13 @@ dispatch_with_retry() {
             log "WARN" "Telegram delivered but email failed — will NOT retry email (configure email retry separately if needed)"
         fi
         audit_log "alert" "Alert dispatched successfully (Telegram primary)"
+        return 0
     else
         # Telegram failed - queue for full retry (all channels)
+        if [[ "$queue_on_failure" == "false" ]]; then
+            log "WARN" "Alert delivery failed (not queued by caller)"
+            return 1
+        fi
         log "WARN" "Alert delivery failed — queuing for retry (Telegram primary channel failed)"
         local existing_queue=""
         if [[ -f "$ALERT_QUEUE_FILE" ]]; then
@@ -5842,6 +5922,7 @@ dispatch_with_retry() {
         safe_write_state_file "$ALERT_QUEUE_FILE" "${existing_queue}${separator}${message}"
         # Audit log failed alert (with queued status)
         audit_log "alert" "Alert delivery failed - queued for retry"
+        return 0
     fi
 }
 
@@ -6038,14 +6119,14 @@ run_validate() {
     
     # Check Telegram credentials
     echo "[Telegram Credentials]"
-    if [[ -z "${TELEGRAM_BOT_TOKEN:-}" || "$TELEGRAM_BOT_TOKEN" == "your-bot-token-here" ]]; then
+    if [[ -z "${TELEGRAM_BOT_TOKEN:-}" || "$TELEGRAM_BOT_TOKEN" == "your-bot-token-here" || "$TELEGRAM_BOT_TOKEN" == "your-bot-token" ]]; then
         echo "  FAIL: TELEGRAM_BOT_TOKEN is not set"
         errors=$((errors + 1))
     else
         echo "  OK:   TELEGRAM_BOT_TOKEN is set (${#TELEGRAM_BOT_TOKEN} chars)"
     fi
     
-    if [[ -z "${TELEGRAM_CHAT_ID:-}" || "$TELEGRAM_CHAT_ID" == "your-chat-id-here" ]]; then
+    if [[ -z "${TELEGRAM_CHAT_ID:-}" || "$TELEGRAM_CHAT_ID" == "your-chat-id-here" || "$TELEGRAM_CHAT_ID" == "your-chat-id" ]]; then
         echo "  FAIL: TELEGRAM_CHAT_ID is not set"
         errors=$((errors + 1))
     else
@@ -6083,7 +6164,7 @@ run_validate() {
         ENABLE_PROXMOX_CLUSTER ENABLE_PROXMOX_TASKS \
         ENABLE_FLEET_CHECK ENABLE_HEARTBEAT ENABLE_PROMETHEUS_EXPORT \
         ENABLE_JSON_STATUS ENABLE_PREDICTIVE_ALERTS ENABLE_DRIFT_DETECTION \
-        ENABLE_PLUGINS ENABLE_DATABASE_CHECKS ENABLE_DNS_RECORD_CHECK \
+        ENABLE_PLUGINS ENABLE_DATABASE_CHECKS ENABLE_ODBC_CHECKS ENABLE_DNS_RECORD_CHECK \
         ENABLE_AUDIT_LOGGING; do
         local val="${!enable_var:-}"
         if [[ -n "$val" && "$val" != "true" && "$val" != "false" ]]; then
@@ -6435,6 +6516,7 @@ run_validate() {
             for plugin in "$checks_dir"/*; do
                 [[ -f "$plugin" ]] || continue
                 [[ -x "$plugin" ]] || continue
+                [[ -L "$plugin" ]] && continue  # check_plugins skips symlinks
                 plugin_count=$((plugin_count + 1))
             done
             echo "  OK:   ${plugin_count} executable plugin(s) found"
@@ -6511,39 +6593,39 @@ run_validate() {
             fi
         fi
         
-        # Validate ODBC configuration
-        if [[ "${ENABLE_ODBC_CHECKS:-false}" == "true" ]]; then
-            echo "  ON:   ODBC_CHECKS"
-            enabled=$((enabled + 1))
-            if [[ -z "${ODBC_CONNECTIONS:-}" ]]; then
-                echo "  WARN: ODBC_CHECKS enabled but ODBC_CONNECTIONS is empty"
-                warnings=$((warnings + 1))
-            else
-                if ! command -v isql &>/dev/null; then
-                    echo "  WARN: ODBC_CHECKS enabled but isql not found (install unixodbc)"
-                    warnings=$((warnings + 1))
-                fi
-                # Validate each ODBC connection
-                for conn_name in $ODBC_CONNECTIONS; do
-                    if ! is_valid_service_name "$conn_name"; then
-                        echo "  WARN: Invalid ODBC connection name '${conn_name}' (alphanumeric, underscore, hyphen, dot only)"
-                        warnings=$((warnings + 1))
-                        continue
-                    fi
-                    local dsn_var="ODBC_${conn_name}_DSN"
-                    local driver_var="ODBC_${conn_name}_DRIVER"
-                    local server_var="ODBC_${conn_name}_SERVER"
-                    if [[ -z "${!dsn_var:-}" && ( -z "${!driver_var:-}" || -z "${!server_var:-}" ) ]]; then
-                        echo "  WARN: ODBC connection '${conn_name}' needs ODBC_${conn_name}_DSN or (ODBC_${conn_name}_DRIVER + ODBC_${conn_name}_SERVER)"
-                        warnings=$((warnings + 1))
-                    fi
-                done
-            fi
-        else
-            echo "  OFF:  ODBC_CHECKS"
-        fi
     else
         echo "  OFF:  DATABASE_CHECKS"
+    fi
+
+    # ODBC checks are independent of ENABLE_DATABASE_CHECKS (#67)
+    if [[ "${ENABLE_ODBC_CHECKS:-false}" == "true" ]]; then
+        echo "  ON:   ODBC_CHECKS"
+        enabled=$((enabled + 1))
+        if [[ -z "${ODBC_CONNECTIONS:-}" ]]; then
+            echo "  WARN: ODBC_CHECKS enabled but ODBC_CONNECTIONS is empty"
+            warnings=$((warnings + 1))
+        else
+            if ! command -v isql &>/dev/null; then
+                echo "  WARN: ODBC_CHECKS enabled but isql not found (install unixodbc)"
+                warnings=$((warnings + 1))
+            fi
+            for conn_name in $ODBC_CONNECTIONS; do
+                if ! is_valid_service_name "$conn_name"; then
+                    echo "  WARN: Invalid ODBC connection name '${conn_name}' (alphanumeric, underscore, hyphen, dot only)"
+                    warnings=$((warnings + 1))
+                    continue
+                fi
+                local dsn_var="ODBC_${conn_name}_DSN"
+                local driver_var="ODBC_${conn_name}_DRIVER"
+                local server_var="ODBC_${conn_name}_SERVER"
+                if [[ -z "${!dsn_var:-}" && ( -z "${!driver_var:-}" || -z "${!server_var:-}" ) ]]; then
+                    echo "  WARN: ODBC connection '${conn_name}' needs ODBC_${conn_name}_DSN or (ODBC_${conn_name}_DRIVER + ODBC_${conn_name}_SERVER)"
+                    warnings=$((warnings + 1))
+                fi
+            done
+        fi
+    else
+        echo "  OFF:  ODBC_CHECKS"
     fi
 
     # DNS Record check validation
@@ -6561,7 +6643,8 @@ run_validate() {
             fi
             # Validate record format
             local valid_types="A AAAA MX TXT CNAME NS SOA PTR SRV CAA"
-            local IFS=',' record_count=0
+            local record_count=0 saved_ifs="$IFS"
+            IFS=','
             for record in ${DNS_CHECK_RECORDS}; do
                 record_count=$((record_count + 1))
                 local rec_domain="${record%%:*}"
@@ -6587,6 +6670,7 @@ run_validate() {
                     fi
                 fi
             done
+            IFS="$saved_ifs"
             echo "  OK:   ${record_count} DNS record(s) configured"
         fi
     else
@@ -6855,7 +6939,14 @@ run_validate() {
     # Threshold validation
     echo ""
     echo "[Thresholds]"
-    validate_thresholds 2>&1 || echo "  All thresholds valid."
+    local threshold_out threshold_rc=0
+    threshold_out=$(validate_thresholds 2>&1) || threshold_rc=$?
+    if [[ -n "$threshold_out" ]]; then
+        printf '%s\n' "$threshold_out"
+    fi
+    if [[ "$threshold_rc" -ne 0 ]]; then
+        errors=$((errors + 1))
+    fi
     
     # Additional parameter validation
     echo ""
@@ -6975,7 +7066,7 @@ run_validate() {
         if [[ -z "$pt" ]]; then
             echo "  WARN: PING_TARGET is empty (will default to 8.8.8.8)"
             warnings=$((warnings + 1))
-        elif [[ ! "$pt" =~ ^[a-zA-Z0-9._:-]+$ ]]; then
+        elif ! is_valid_ping_target "$pt"; then
             echo "  FAIL: PING_TARGET '${pt}' contains invalid characters"
             errors=$((errors + 1))
         else
@@ -7091,8 +7182,16 @@ run_test() {
 # Designed for separate cron entry (e.g., daily at 9am)
 # ===========================================================================
 run_digest() {
+    # Respect the same startup gate as a normal run (#73)
+    if ! validate_startup_config; then
+        return 1
+    fi
+    # Respect scheduled maintenance windows in digest mode too (#87)
+    if is_in_maintenance_window; then
+        log "INFO" "Scheduled maintenance window active — skipping digest"
+        return 0
+    fi
     log "INFO" "--- Digest run started ---"
-    validate_thresholds
     load_state
 
     # Digest reports all current states — bypass confirmation logic
@@ -7108,6 +7207,13 @@ run_digest() {
 
     # Run all enabled checks (same as normal run)
     run_all_checks
+    if [[ ${#CURR_STATE[@]} -gt 0 ]]; then
+        audit_summary=""
+        for key in "${!CURR_STATE[@]}"; do
+            audit_summary+="${key}=${CURR_STATE[$key]} "
+        done
+        audit_log "check_run" "Digest ran ${#CURR_STATE[@]} check(s): ${audit_summary}"
+    fi
 
     # Restore confirmation count
     CONFIRMATION_COUNT="$saved_confirm_count"
@@ -7238,6 +7344,7 @@ run_digest() {
     msg+="%0A<i>Uptime: ${uptime_str}</i>"
 
     dispatch_alert "$msg"
+    audit_log "alert" "Digest alert dispatched"
 
     # Update heartbeat and exports (digest runs may be the only cron entry)
     send_heartbeat
@@ -7527,42 +7634,58 @@ send_telegram() {
     # we measure the actual message length.
     local orig_len=${#message}
     if [[ ${#message} -gt 4000 ]]; then
-        message="${message:0:4000}"
-        # Close any HTML tags that were cut by truncation to prevent
-        # Telegram "can't parse entities" errors. Walk the text left to
-        # right, maintaining a stack; then close in reverse (LIFO) order.
-        local tag_stack=()
-        local remaining="$message"
-        local tag_re='(</?[a-z]+>)'
-        while [[ "$remaining" =~ $tag_re ]]; do
-            local matched="${BASH_REMATCH[1]}"
-            remaining="${remaining#*"$matched"}"
-            local tag_name
-            if [[ "$matched" == "</"* ]]; then
-                tag_name="${matched:2:${#matched}-3}"
-            else
-                tag_name="${matched:1:${#matched}-2}"
+        # Cut on a safe boundary: never inside an HTML tag or entity, then
+        # close the tags opened before the cut and stay within 4096 chars (#62).
+        local limit=4000
+        local prefix open_closes tag_stack tag_re matched tag_name remaining idx
+        local trunc_note
+        trunc_note=$'\n\n<i>... (truncated, '"${orig_len}"$' chars total)</i>'
+        while true; do
+            prefix="${message:0:limit}"
+
+            # Trim an incomplete tag (a '<' with no later '>')
+            if [[ "$prefix" == *"<"* && "${prefix##*>}" == *"<"* ]]; then
+                prefix="${prefix%<*}"
             fi
-            if [[ "$matched" == "</"* ]]; then
-                # Closing tag: pop matching opening tag if on stack
-                if [[ ${#tag_stack[@]} -gt 0 && "${tag_stack[-1]}" == "$tag_name" ]]; then
-                    unset 'tag_stack[-1]'
+            # Trim an incomplete entity (an '&' with no later ';')
+            if [[ "$prefix" == *"&"* && "${prefix##*;}" == *"&"* ]]; then
+                prefix="${prefix%&*}"
+            fi
+
+            # Close tags opened before the cut (LIFO)
+            tag_stack=()
+            remaining="$prefix"
+            tag_re='(</?[a-zA-Z][a-zA-Z0-9]*>)'
+            while [[ "$remaining" =~ $tag_re ]]; do
+                matched="${BASH_REMATCH[1]}"
+                remaining="${remaining#*"$matched"}"
+                if [[ "$matched" == "</"* ]]; then
+                    tag_name="${matched:2:${#matched}-3}"
+                    if [[ ${#tag_stack[@]} -gt 0 && "${tag_stack[-1]}" == "$tag_name" ]]; then
+                        unset 'tag_stack[-1]'
+                    fi
+                else
+                    tag_name="${matched:1:${#matched}-2}"
+                    tag_stack+=("$tag_name")
                 fi
-            else
-                # Opening tag: push
-                tag_stack+=("$tag_name")
+            done
+            open_closes=""
+            idx=$(( ${#tag_stack[@]} - 1 ))
+            while (( idx >= 0 )); do
+                open_closes+="</${tag_stack[$idx]}>"
+                idx=$(( idx - 1 ))
+            done
+
+            local candidate_len=$(( ${#prefix} + ${#open_closes} + ${#trunc_note} ))
+            if (( candidate_len <= 4096 )); then
+                break
             fi
+            local excess=$(( candidate_len - 4096 ))
+            (( limit > excess + 1 )) || break
+            limit=$(( limit - excess ))
         done
-        # Close all remaining open tags in reverse order
-        local open_closes=""
-        local idx=$(( ${#tag_stack[@]} - 1 ))
-        while (( idx >= 0 )); do
-            open_closes+="</${tag_stack[$idx]}>"
-            idx=$(( idx - 1 ))
-        done
-        local trunc_note=$'\n\n<i>... (truncated, '"${orig_len}"$' chars total)</i>'
-        message="${message}${open_closes}${trunc_note}"
-        log "WARN" "send_telegram: message length ${orig_len} exceeds limit — truncated to 4000 chars"
+        message="${prefix}${open_closes}${trunc_note}"
+        log "WARN" "send_telegram: message length ${orig_len} exceeds limit — truncated to ${#message} chars"
     fi
     local response curl_stderr
     # Use --config with process substitution to keep bot token out of
@@ -7626,20 +7749,115 @@ send_telegram() {
         trap - RETURN
     fi
 
-    local ok
-    ok=$(echo "$response" | python3 -c "import sys,json; print(json.load(sys.stdin).get('ok', False))" 2>/dev/null || echo "False")
+    # Parse the response without requiring python3 (python3 is documented as
+    # optional for Telegram; curl is the only required dependency, #63).
+    # Walk the top-level JSON object so malformed bodies and nested "ok"
+    # fields (e.g. {"ok":false,"result":{"ok":true}}) are not mistaken for
+    # success.
+    local flat_response ok="False"
+    local error_desc="Unknown error"
+    flat_response=$(printf '%s' "$response" | tr -d '\r\n' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')
+    if [[ "$flat_response" =~ ^\{.*\}$ ]]; then
+        local _json="$flat_response" _len=${#flat_response} _i=1
+        local _key _val _val_kind _ch _depth _in_str _esc _ok_seen=false _ok_value="" _ok_kind="" _desc_value="" _valid=true
+        while (( _i < _len - 1 )); do
+            while (( _i < _len - 1 )) && [[ "${_json:_i:1}" == [[:space:]] ]]; do _i=$((_i + 1)); done
+            (( _i >= _len - 1 )) && break
+            _ch="${_json:_i:1}"
+            if [[ "$_ch" == "," ]]; then _i=$((_i + 1)); continue; fi
+            if [[ "$_ch" != '"' ]]; then _valid=false; break; fi
+            _i=$((_i + 1)); _key=""
+            while (( _i < _len - 1 )); do
+                _ch="${_json:_i:1}"
+                if [[ "$_ch" == '\' ]]; then
+                    _key+="$_ch"; _i=$((_i + 1))
+                    (( _i < _len - 1 )) || { _valid=false; break; }
+                    _key+="${_json:_i:1}"; _i=$((_i + 1)); continue
+                fi
+                [[ "$_ch" == '"' ]] && break
+                _key+="$_ch"; _i=$((_i + 1))
+            done
+            [[ "$_valid" == "true" ]] || break
+            (( _i < _len - 1 )) || { _valid=false; break; }
+            _i=$((_i + 1))
+            while (( _i < _len - 1 )) && [[ "${_json:_i:1}" == [[:space:]] ]]; do _i=$((_i + 1)); done
+            [[ "${_json:_i:1}" == ":" ]] || { _valid=false; break; }
+            _i=$((_i + 1))
+            while (( _i < _len - 1 )) && [[ "${_json:_i:1}" == [[:space:]] ]]; do _i=$((_i + 1)); done
+            _ch="${_json:_i:1}"
+            _val_kind="bare"
+            if [[ "$_ch" == '"' ]]; then
+                _val_kind="string"
+                _i=$((_i + 1)); _val=""
+                while (( _i < _len - 1 )); do
+                    _ch="${_json:_i:1}"
+                    if [[ "$_ch" == '\' ]]; then
+                        _i=$((_i + 1)); (( _i < _len - 1 )) || { _valid=false; break; }
+                        _val+="${_json:_i:1}"; _i=$((_i + 1)); continue
+                    fi
+                    [[ "$_ch" == '"' ]] && break
+                    _val+="$_ch"; _i=$((_i + 1))
+                done
+                [[ "$_valid" == "true" ]] || break
+                (( _i < _len - 1 )) || { _valid=false; break; }
+                _i=$((_i + 1))
+            elif [[ "$_ch" == "{" || "$_ch" == "[" ]]; then
+                _val_kind="object"; _val="_object_"
+                _depth=1; _i=$((_i + 1)); _in_str=false; _esc=false
+                while (( _i < _len - 1 )) && (( _depth > 0 )); do
+                    _ch="${_json:_i:1}"
+                    if [[ "$_in_str" == "true" ]]; then
+                        if [[ "$_esc" == "true" ]]; then _esc=false
+                        elif [[ "$_ch" == '\' ]]; then _esc=true
+                        elif [[ "$_ch" == '"' ]]; then _in_str=false
+                        fi
+                    else
+                        case "$_ch" in
+                            '"') _in_str=true ;;
+                            '{'|'[') _depth=$((_depth + 1)) ;;
+                            '}'|']') _depth=$((_depth - 1)) ;;
+                        esac
+                    fi
+                    _i=$((_i + 1))
+                done
+                (( _depth == 0 )) || { _valid=false; break; }
+            else
+                _val=""
+                while (( _i < _len - 1 )); do
+                    _ch="${_json:_i:1}"
+                    [[ "$_ch" == "," || "$_ch" == "}" || "$_ch" == " " || "$_ch" == $'\t' ]] && break
+                    _val+="$_ch"; _i=$((_i + 1))
+                done
+                [[ -n "$_val" ]] || { _valid=false; break; }
+            fi
+            if [[ "$_key" == "ok" ]]; then _ok_seen=true; _ok_value="$_val"; _ok_kind="$_val_kind"; fi
+            if [[ "$_key" == "description" ]]; then _desc_value="$_val"; fi
+            # After a value, only whitespace then comma or end-of-object is valid
+            while (( _i < _len - 1 )) && [[ "${_json:_i:1}" == [[:space:]] ]]; do _i=$((_i + 1)); done
+            if (( _i < _len - 1 )); then
+                [[ "${_json:_i:1}" == "," ]] || { _valid=false; break; }
+                _i=$((_i + 1))
+                local _after_comma=$_i
+                while (( _after_comma < _len - 1 )) && [[ "${_json:_after_comma:1}" == [[:space:]] ]]; do _after_comma=$((_after_comma + 1)); done
+                (( _after_comma < _len - 1 )) || { _valid=false; break; }
+            fi
+        done
+        if [[ "$_valid" == "true" && "$_ok_seen" == "true" && "$_ok_kind" == "bare" && "$_ok_value" == "true" ]]; then
+            ok="True"
+        elif [[ "$_valid" == "true" && "$_ok_seen" == "true" ]]; then
+            error_desc="${_desc_value:-Unknown error}"
+        else
+            error_desc="Non-JSON response or connection error"
+        fi
+    elif [[ -n "$flat_response" ]]; then
+        error_desc="Non-JSON response or connection error"
+    fi
 
     if [[ "$ok" != "True" ]]; then
         # S2: Sanitize error output — never log raw API response (may contain token)
-        local error_desc
-        error_desc=$(echo "$response" | python3 -c "
-import sys, json
-try:
-    data = json.load(sys.stdin)
-    print(data.get('description', 'Unknown error'))
-except Exception:
-    print('Non-JSON response or connection error')
-" 2>/dev/null || echo "Unknown error")
+        if [[ -n "${TELEGRAM_BOT_TOKEN:-}" ]]; then
+            error_desc="${error_desc//$TELEGRAM_BOT_TOKEN/***}"
+        fi
         log "ERROR" "Telegram send failed: ${error_desc}"
         return 1
     fi
@@ -7694,16 +7912,18 @@ main() {
             ;;
     esac
     
-    log "INFO" "--- Monitor run started ---"
-    
+    # Refuse to start with invalid required configuration (#73)
+    if ! validate_startup_config; then
+        exit 1
+    fi
+
     # Check scheduled maintenance windows
     if is_in_maintenance_window; then
         log "INFO" "Scheduled maintenance window active — skipping"
         exit 0
     fi
-    
-    # Validate configuration thresholds
-    validate_thresholds
+
+    log "INFO" "--- Monitor run started ---"
 
     # First-run detection: use fingerprint file to prevent duplicate bootstrap messages
     # State file may be moved/deleted (e.g., migration, cleanup), but fingerprint persists
@@ -7737,8 +7957,25 @@ main() {
     CURR_STATE=()
     STATE_DETAIL=()
 
+    # Let check_state_change avoid buffering first-run warnings into the
+    # digest: the bootstrap message already carries them (#61).
+    if [[ "$is_first_run" == "true" ]]; then
+        TELEMON_FIRST_RUN_ACTIVE=true
+    else
+        TELEMON_FIRST_RUN_ACTIVE=false
+    fi
+
     # Run all checks (respecting ENABLE_ flags)
     run_all_checks
+
+    # Emit one check_run audit record per cycle that actually ran checks (#68)
+    if [[ ${#CURR_STATE[@]} -gt 0 ]]; then
+        audit_summary=""
+        for key in "${!CURR_STATE[@]}"; do
+            audit_summary+="${key}=${CURR_STATE[$key]} "
+        done
+        audit_log "check_run" "Ran ${#CURR_STATE[@]} check(s): ${audit_summary}"
+    fi
 
     # Auto-remediation (after checks, before alerts)
     auto_remediate
@@ -7837,7 +8074,9 @@ main() {
     fi
 
     # Post-dispatch: buffered warning digest, exports and escalation
-    flush_warning_digest
+    if [[ "$is_first_run" != "true" ]]; then
+        flush_warning_digest
+    fi
     export_prometheus
     export_json_status
     check_escalation

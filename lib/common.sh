@@ -32,14 +32,141 @@ load_telemon_env() {
         if [[ ! -r "$env_file" ]]; then
             echo "WARN: .env exists but is not readable: ${env_file}" >&2
         else
+            # Snapshot once, validate that snapshot, and source the same bytes
+            # so the file cannot be swapped between validation and execution.
+            local env_snapshot
+            env_snapshot=$(mktemp 2>/dev/null) || env_snapshot=""
+            if [[ -z "$env_snapshot" ]] || ! cp "$env_file" "$env_snapshot" 2>/dev/null; then
+                [[ -n "$env_snapshot" ]] && rm -f "$env_snapshot"
+                echo "ERROR: failed to stage .env for validation: ${env_file}" >&2
+                return 1
+            fi
+            if ! validate_env_data_file "$env_snapshot"; then
+                rm -f "$env_snapshot"
+                echo "ERROR: refusing to source unsafe .env (only assignments and comments allowed): ${env_file}" >&2
+                return 1
+            fi
             # shellcheck source=/dev/null
-            if ! source "$env_file" 2>/dev/null; then
+            if ! source "$env_snapshot" 2>/dev/null; then
                 echo "WARN: Failed to source .env (possible syntax error): ${env_file}" >&2
             fi
+            rm -f "$env_snapshot"
         fi
     fi
     STATE_FILE="${STATE_FILE:-/tmp/telemon_sys_alert_state}"
     LOG_FILE="${LOG_FILE:-${SCRIPT_DIR}/telemon.log}"
+}
+
+# Validate an .env file as data before it is restored or sourced.
+# Accepts blank lines, # comments and KEY=VALUE assignments whose value is
+# safely quoted (no expansion or command execution) or a simple bare token.
+# Returns 0 when the file is data-only, 1 otherwise (#94).
+validate_env_data_file() {
+    local file="$1"
+    [[ -f "$file" ]] || return 1
+    local line stripped quote ch i j nxt key val inner vm
+    while IFS= read -r line || [[ -n "$line" ]]; do
+        # Reject carriage returns and other line-splitting controls outright:
+        # Bash does not treat them like the regex [[:space:]] class, so a CR
+        # before a comment could hide a following shell command.
+        case "$line" in
+            *$'\r'*|*$'\v'*|*$'\f'*) return 1 ;;
+        esac
+        [[ -z "${line//[[:space:]]/}" ]] && continue
+
+        # Strip a # comment that starts a line or follows space/tab outside
+        # quotes, respecting quoted values and backslash escapes in them.
+        stripped=""
+        quote=""
+        for ((i=0; i<${#line}; i++)); do
+            ch="${line:i:1}"
+            if [[ -z "$quote" ]]; then
+                if [[ "$ch" == "'" || "$ch" == '"' ]]; then
+                    quote="$ch"
+                    stripped+="$ch"
+                    continue
+                fi
+                if [[ "$ch" == "#" ]]; then
+                    if (( i == 0 )) || [[ "${line:i-1:1}" == " " || "${line:i-1:1}" == $'\t' ]]; then
+                        break
+                    fi
+                fi
+                stripped+="$ch"
+            else
+                stripped+="$ch"
+                if [[ "$quote" == '"' && "$ch" == '\' ]]; then
+                    if (( i + 1 < ${#line} )); then
+                        i=$((i + 1))
+                        stripped+="${line:i:1}"
+                    fi
+                    continue
+                fi
+                if [[ "$ch" == "$quote" ]]; then
+                    quote=""
+                fi
+            fi
+        done
+        [[ -n "$quote" ]] && return 1
+        stripped="${stripped%"${stripped##*[![:space:]]}"}"
+        [[ -z "${stripped//[[:space:]]/}" ]] && continue
+
+        if [[ ! "$stripped" =~ ^[[:space:]]*([A-Za-z_][A-Za-z0-9_]*)=(.*)$ ]]; then
+            return 1
+        fi
+        key="${BASH_REMATCH[1]}"
+        val="${BASH_REMATCH[2]}"
+        : "$key"
+
+        if [[ "$val" == \'*\' && ${#val} -ge 2 ]]; then
+            inner="${val:1:${#val}-2}"
+            [[ "$inner" == *"'"* ]] && return 1
+        elif [[ "$val" == \"*\" && ${#val} -ge 2 ]]; then
+            inner="${val:1:${#val}-2}"
+            # Walk double-quoted content: an unescaped quote closes the value
+            # early; backslash escapes make the next char literal; $ is only
+            # allowed for simple variable references (never command substitution).
+            j=0
+            while (( j < ${#inner} )); do
+                ch="${inner:j:1}"
+                if [[ "$ch" == '\' ]]; then
+                    j=$((j + 2))
+                    continue
+                fi
+                if [[ "$ch" == '"' || "$ch" == '`' ]]; then
+                    return 1
+                fi
+                if [[ "$ch" == '$' ]]; then
+                    nxt="${inner:j+1:1}"
+                    if [[ "$nxt" == '(' ]]; then
+                        return 1
+                    elif [[ "$nxt" == '{' ]]; then
+                        if [[ "${inner:j}" =~ ^\$\{[A-Za-z_][A-Za-z0-9_]*\} ]]; then
+                            vm="${BASH_REMATCH[0]}"
+                            j=$((j + ${#vm}))
+                            continue
+                        fi
+                        return 1
+                    elif [[ "$nxt" =~ [A-Za-z_] ]]; then
+                        if [[ "${inner:j}" =~ ^\$[A-Za-z_][A-Za-z0-9_]* ]]; then
+                            vm="${BASH_REMATCH[0]}"
+                            j=$((j + ${#vm}))
+                            continue
+                        fi
+                        return 1
+                    else
+                        return 1
+                    fi
+                fi
+                [[ "$ch" =~ [[:cntrl:]] ]] && return 1
+                j=$((j + 1))
+            done
+        elif [[ "$val" =~ ^[A-Za-z0-9_./:@%+,-]*$ ]]; then
+            :
+        else
+            return 1
+        fi
+    done < "$file"
+    return 0
 }
 
 # Get current version from git (tags or short hash)
@@ -178,7 +305,7 @@ get_state_file_variants() {
     local include_drift_baseline="${3:-false}"
     
     # Base variants (always included)
-    local variants="${STATE_FILE}.cooldown ${STATE_FILE}.queue ${STATE_FILE}.escalation ${STATE_FILE}.integrity ${STATE_FILE}.net ${STATE_FILE}.detail ${STATE_FILE}.trend ${STATE_FILE}.drift ${STATE_FILE}.iowait ${STATE_FILE}.cpu_busy ${STATE_FILE}.flap ${STATE_FILE}.flaphold ${STATE_FILE}.warndigest"
+    local variants="${STATE_FILE}.cooldown ${STATE_FILE}.queue ${STATE_FILE}.escalation ${STATE_FILE}.integrity ${STATE_FILE}.net ${STATE_FILE}.detail ${STATE_FILE}.trend ${STATE_FILE}.drift ${STATE_FILE}.iowait ${STATE_FILE}.cpu_busy ${STATE_FILE}.lxc_cpu ${STATE_FILE}.flap ${STATE_FILE}.flaphold ${STATE_FILE}.warndigest"
     
     # Include main state file
     if [[ "$include_main" == "true" ]]; then
@@ -187,7 +314,7 @@ get_state_file_variants() {
     
     # Include lock files
     if [[ "$include_lock" == "true" ]]; then
-        variants="${STATE_FILE}.lock ${STATE_FILE}.lock.d ${variants}"
+        variants="${STATE_FILE}.lock ${STATE_FILE}.lock.pid ${STATE_FILE}.lock.d ${variants}"
     fi
     
     # Include drift baseline directory path (caller checks if it's a dir)
