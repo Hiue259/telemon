@@ -28,17 +28,25 @@ check_workflow() {
     local line_no=0
     local line ref failures=0
 
+    local uses_re='(^|[[:space:]{,-])["'"'"']?uses["'"'"']?[[:space:]]*:[[:space:]]*([^[:space:],}]+)'
     while IFS= read -r line; do
         line_no=$((line_no + 1))
-        # Strip a YAML comment before looking for uses; a line can hold more
+        # Strip a YAML comment before looking for uses. A line can hold more
         # than one reference in flow style, and uses may be indented inside a
-        # flow mapping or compact sequence (#95).
+        # flow mapping, a compact sequence, have spaces before the colon, or
+        # quote the key (#95). Skip run: values so embedded text is not read
+        # as a real action reference.
         line="${line%%#*}"
+        local trimmed="${line#"${line%%[![:space:]]*}"}"
+        case "$trimmed" in
+            run:*) continue ;;
+        esac
         local scan="$line"
-        while [[ "$scan" =~ uses:[[:space:]]*([^[:space:],}]+) ]]; do
-            ref="${BASH_REMATCH[1]}"
+        while [[ "$scan" =~ $uses_re ]]; do
+            ref="${BASH_REMATCH[2]}"
             scan="${scan#*"${BASH_REMATCH[0]}"}"
             ref="${ref//[[:space:]]/}"
+            ref="${ref%]}"
             ref="${ref//\"/}"
             ref="${ref//\'/}"
 

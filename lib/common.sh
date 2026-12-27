@@ -31,6 +31,9 @@ load_telemon_env() {
     if [[ -f "$env_file" ]]; then
         if [[ ! -r "$env_file" ]]; then
             echo "WARN: .env exists but is not readable: ${env_file}" >&2
+        elif ! validate_env_data_file "$env_file"; then
+            echo "ERROR: refusing to source unsafe .env (only assignments and comments allowed): ${env_file}" >&2
+            return 1
         else
             # shellcheck source=/dev/null
             if ! source "$env_file" 2>/dev/null; then
@@ -49,33 +52,66 @@ load_telemon_env() {
 validate_env_data_file() {
     local file="$1"
     [[ -f "$file" ]] || return 1
-    local line key val inner
+    local line stripped quote ch i key val inner check
     while IFS= read -r line || [[ -n "$line" ]]; do
-        # Blank or comment
+        line="${line%$'\r'}"
         [[ -z "${line//[[:space:]]/}" ]] && continue
-        [[ "$line" =~ ^[[:space:]]*# ]] && continue
-        if [[ ! "$line" =~ ^[[:space:]]*([A-Za-z_][A-Za-z0-9_]*)=(.*)$ ]]; then
+
+        # Strip a # comment that starts a line or follows whitespace outside
+        # quotes, respecting quoted values and rejecting embedded quotes.
+        stripped=""
+        quote=""
+        for ((i=0; i<${#line}; i++)); do
+            ch="${line:i:1}"
+            if [[ -z "$quote" ]]; then
+                if [[ "$ch" == "'" || "$ch" == '"' ]]; then
+                    quote="$ch"
+                    stripped+="$ch"
+                    continue
+                fi
+                if [[ "$ch" == "#" ]]; then
+                    if (( i == 0 )) || [[ "${line:i-1:1}" =~ [[:space:]] ]]; then
+                        break
+                    fi
+                fi
+                stripped+="$ch"
+            else
+                if [[ "$ch" == "$quote" ]]; then
+                    quote=""
+                fi
+                stripped+="$ch"
+            fi
+        done
+        [[ -n "$quote" ]] && return 1
+        # Trim trailing whitespace
+        stripped="${stripped%"${stripped##*[![:space:]]}"}"
+        [[ -z "${stripped//[[:space:]]/}" ]] && continue
+
+        if [[ ! "$stripped" =~ ^[[:space:]]*([A-Za-z_][A-Za-z0-9_]*)=(.*)$ ]]; then
             return 1
         fi
         key="${BASH_REMATCH[1]}"
         val="${BASH_REMATCH[2]}"
-        if [[ "$val" =~ ^\'(.*)\'$ ]]; then
-            inner="${BASH_REMATCH[1]}"
+        : "$key"
+
+        if [[ "$val" == \'*\' && ${#val} -ge 2 ]]; then
+            inner="${val:1:${#val}-2}"
             [[ "$inner" == *"'"* ]] && return 1
-        elif [[ "$val" =~ ^\"(.*)\"$ ]]; then
-            inner="${BASH_REMATCH[1]}"
-            case "$inner" in
-                *'$'*|*'`'*|*'\\'*) return 1 ;;
-            esac
-            # No control characters inside a value
+        elif [[ "$val" == \"*\" && ${#val} -ge 2 ]]; then
+            inner="${val:1:${#val}-2}"
+            [[ "$inner" == *'"'* ]] && return 1
+            [[ "$inner" == *'`'* || "$inner" == *'\\'* ]] && return 1
+            [[ "$inner" == *'$('* ]] && return 1
             [[ "$inner" =~ [[:cntrl:]] ]] && return 1
+            # Allow simple variable references such as ${SCRIPT_DIR}; any
+            # other dollar form could expand to a command or arbitrary text.
+            check=$(printf '%s' "$inner" | sed -E 's/\$\{[A-Za-z_][A-Za-z0-9_]*\}//g; s/\$[A-Za-z_][A-Za-z0-9_]*//g')
+            [[ "$check" == *'$'* ]] && return 1
         elif [[ "$val" =~ ^[A-Za-z0-9_./:@%+,-]*$ ]]; then
             :
         else
             return 1
         fi
-        # key is used only to make the assignment match explicit above
-        : "$key"
     done < "$file"
     return 0
 }

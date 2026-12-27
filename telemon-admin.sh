@@ -238,13 +238,22 @@ cmd_restore() {
 
     # Restore files (with symlink protection via atomic move)
     if [[ -f "${backup_path}/.env" ]]; then
-        # Validate syntax and data-only content before restoring (#94):
-        # bash -n only proves shell syntax, so a command line would be
-        # accepted and then run when the live .env is next sourced.
-        if ! bash -n "${backup_path}/.env" 2>/dev/null || ! validate_env_data_file "${backup_path}/.env"; then
+        # Snapshot the backup once, validate that exact copy as data, then
+        # install it (#94): bash -n only proves shell syntax, and validating a
+        # path that is copied later leaves a window to swap the content.
+        local staged_env
+        staged_env=$(mktemp "${ENV_FILE}.restore.XXXXXX") || {
+            echo -e "${RED}ERROR: Failed to stage backup .env${NC}"
+            exit 1
+        }
+        if ! cp -p "${backup_path}/.env" "$staged_env" 2>/dev/null \
+           || ! bash -n "$staged_env" 2>/dev/null \
+           || ! validate_env_data_file "$staged_env"; then
+            rm -f "$staged_env"
             echo -e "${RED}ERROR: Backup .env is invalid or contains executable shell — aborting restore${NC}"
             exit 1
         fi
+        chmod 600 "$staged_env" 2>/dev/null || true
         # Backup current config before overwriting
         if [[ -f "$ENV_FILE" ]]; then
             local backup_current="${ENV_FILE}.pre-restore.$(date +%Y%m%d-%H%M%S)"
@@ -252,9 +261,11 @@ cmd_restore() {
             chmod 600 "$backup_current"
             echo "  ✓ Current .env backed up to: $(basename "$backup_current")"
         fi
-        if _atomic_copy_with_protection "${backup_path}/.env" "$ENV_FILE"; then
+        if _atomic_copy_with_protection "$staged_env" "$ENV_FILE"; then
+            rm -f "$staged_env"
             echo "  ✓ Configuration restored"
         else
+            rm -f "$staged_env"
             exit 1
         fi
     fi
@@ -516,13 +527,13 @@ cmd_validate() {
     else
         echo -e "${GREEN}✓ .env file exists${NC}"
         
-        # Source it to check syntax
-        if bash -n "$ENV_FILE" 2>/dev/null; then
+        # Source it only when it is syntactically valid data-only content
+        if bash -n "$ENV_FILE" 2>/dev/null && validate_env_data_file "$ENV_FILE"; then
             # shellcheck source=/dev/null
             source "$ENV_FILE"
             echo -e "${GREEN}✓ .env syntax is valid${NC}"
         else
-            echo -e "${RED}✗ .env has syntax errors${NC}"
+            echo -e "${RED}✗ .env has syntax errors or executable shell content${NC}"
             errors=$((errors + 1))
         fi
         

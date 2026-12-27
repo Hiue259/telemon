@@ -46,8 +46,12 @@ if [[ ! -f "$ENV_FILE" ]]; then
     echo "FATAL: .env not found at ${ENV_FILE}" >&2
     exit 1
 fi
-# SECURITY: .env is sourced as bash code — it is a trust boundary.
-# Ensure .env is owned by the correct user and has 600 permissions.
+# SECURITY: .env is sourced as bash code — it is a trust boundary. Refuse any
+# content that is not data-only assignments/comments before sourcing it (#94).
+if ! validate_env_data_file "$ENV_FILE"; then
+    echo "FATAL: .env contains executable shell or unsafe content — refusing to start (${ENV_FILE})" >&2
+    exit 1
+fi
 # shellcheck source=/dev/null
 source "$ENV_FILE"
 
@@ -601,8 +605,14 @@ check_threshold_pair() {
     if ! is_valid_number "$warn"; then
         log "ERROR" "Invalid ${name}_THRESHOLD_WARN: '${warn}' must be a positive integer"
         errors=true
+    elif [[ "$warn" == "0" && "$name" != "PROXMOX_TASK" ]]; then
+        log "ERROR" "Invalid ${name}_THRESHOLD_WARN: '${warn}' must be a positive integer"
+        errors=true
     fi
     if ! is_valid_number "$crit"; then
+        log "ERROR" "Invalid ${name}_THRESHOLD_CRIT: '${crit}' must be a positive integer"
+        errors=true
+    elif [[ "$crit" == "0" ]]; then
         log "ERROR" "Invalid ${name}_THRESHOLD_CRIT: '${crit}' must be a positive integer"
         errors=true
     fi
@@ -625,9 +635,9 @@ validate_thresholds() {
     local has_errors=false
     
     # Validate all threshold pairs
-    check_threshold_pair "CPU" "${CPU_THRESHOLD_WARN:-70}" "${CPU_THRESHOLD_CRIT:-80}" || has_errors=true
-    check_threshold_pair "MEM" "${MEM_THRESHOLD_WARN:-15}" "${MEM_THRESHOLD_CRIT:-10}" "true" || has_errors=true
-    check_threshold_pair "DISK" "${DISK_THRESHOLD_WARN:-85}" "${DISK_THRESHOLD_CRIT:-90}" || has_errors=true
+    check_threshold_pair "CPU" "${CPU_THRESHOLD_WARN-70}" "${CPU_THRESHOLD_CRIT-80}" || has_errors=true
+    check_threshold_pair "MEM" "${MEM_THRESHOLD_WARN-15}" "${MEM_THRESHOLD_CRIT-10}" "true" || has_errors=true
+    check_threshold_pair "DISK" "${DISK_THRESHOLD_WARN-85}" "${DISK_THRESHOLD_CRIT-90}" || has_errors=true
     # Optional disk hysteresis deadband, in percentage points (0 = disabled)
     if ! is_valid_number "${DISK_HYSTERESIS_PCT:-0}"; then
         log "ERROR" "Invalid DISK_HYSTERESIS_PCT: '${DISK_HYSTERESIS_PCT}' must be a non-negative integer"
@@ -654,29 +664,29 @@ validate_thresholds() {
             has_errors=true
         }
     done
-    check_threshold_pair "SWAP" "${SWAP_THRESHOLD_WARN:-50}" "${SWAP_THRESHOLD_CRIT:-80}" || has_errors=true
-    check_threshold_pair "IOWAIT" "${IOWAIT_THRESHOLD_WARN:-30}" "${IOWAIT_THRESHOLD_CRIT:-50}" || has_errors=true
-    check_threshold_pair "ZOMBIE" "${ZOMBIE_THRESHOLD_WARN:-5}" "${ZOMBIE_THRESHOLD_CRIT:-20}" || has_errors=true
+    check_threshold_pair "SWAP" "${SWAP_THRESHOLD_WARN-50}" "${SWAP_THRESHOLD_CRIT-80}" || has_errors=true
+    check_threshold_pair "IOWAIT" "${IOWAIT_THRESHOLD_WARN-30}" "${IOWAIT_THRESHOLD_CRIT-50}" || has_errors=true
+    check_threshold_pair "ZOMBIE" "${ZOMBIE_THRESHOLD_WARN-5}" "${ZOMBIE_THRESHOLD_CRIT-20}" || has_errors=true
     
     # Extended check thresholds (only validate if check is enabled)
-    [[ "${ENABLE_TEMP_CHECK:-false}" == "true" ]] && { check_threshold_pair "TEMP" "${TEMP_THRESHOLD_WARN:-75}" "${TEMP_THRESHOLD_CRIT:-90}" || has_errors=true; }
+    [[ "${ENABLE_TEMP_CHECK:-false}" == "true" ]] && { check_threshold_pair "TEMP" "${TEMP_THRESHOLD_WARN-75}" "${TEMP_THRESHOLD_CRIT-90}" || has_errors=true; }
     [[ "${ENABLE_GPU_CHECK:-false}" == "true" ]] && {
-        check_threshold_pair "GPU_TEMP" "${GPU_TEMP_THRESHOLD_WARN:-80}" "${GPU_TEMP_THRESHOLD_CRIT:-95}" || has_errors=true
+        check_threshold_pair "GPU_TEMP" "${GPU_TEMP_THRESHOLD_WARN-80}" "${GPU_TEMP_THRESHOLD_CRIT-95}" || has_errors=true
         # Intel GPU specific thresholds (log warnings but don't fail - may not be on Intel)
-        if ! check_threshold_pair "GPU_INTEL_UTIL" "${GPU_INTEL_UTIL_THRESHOLD_WARN:-80}" "${GPU_INTEL_UTIL_THRESHOLD_CRIT:-95}"; then
+        if ! check_threshold_pair "GPU_INTEL_UTIL" "${GPU_INTEL_UTIL_THRESHOLD_WARN-80}" "${GPU_INTEL_UTIL_THRESHOLD_CRIT-95}"; then
             log "WARN" "GPU_INTEL_UTIL thresholds invalid — ignored if not using Intel GPU"
         fi
-        if ! check_threshold_pair "GPU_INTEL_TEMP" "${GPU_INTEL_TEMP_THRESHOLD_WARN:-80}" "${GPU_INTEL_TEMP_THRESHOLD_CRIT:-95}"; then
+        if ! check_threshold_pair "GPU_INTEL_TEMP" "${GPU_INTEL_TEMP_THRESHOLD_WARN-80}" "${GPU_INTEL_TEMP_THRESHOLD_CRIT-95}"; then
             log "WARN" "GPU_INTEL_TEMP thresholds invalid — ignored if not using Intel GPU"
         fi
     }
-    [[ "${ENABLE_NETWORK_CHECK:-false}" == "true" ]] && { check_threshold_pair "NETWORK" "${NETWORK_THRESHOLD_WARN:-800}" "${NETWORK_THRESHOLD_CRIT:-950}" || has_errors=true; }
-    [[ "${ENABLE_UPS_CHECK:-false}" == "true" ]] && { check_threshold_pair "UPS" "${UPS_THRESHOLD_WARN:-30}" "${UPS_THRESHOLD_CRIT:-10}" "true" || has_errors=true; }
-    [[ "${ENABLE_NVME_CHECK:-false}" == "true" ]] && { check_threshold_pair "NVME_TEMP" "${NVME_TEMP_THRESHOLD_WARN:-70}" "${NVME_TEMP_THRESHOLD_CRIT:-80}" || has_errors=true; }
+    [[ "${ENABLE_NETWORK_CHECK:-false}" == "true" ]] && { check_threshold_pair "NETWORK" "${NETWORK_THRESHOLD_WARN-800}" "${NETWORK_THRESHOLD_CRIT-950}" || has_errors=true; }
+    [[ "${ENABLE_UPS_CHECK:-false}" == "true" ]] && { check_threshold_pair "UPS" "${UPS_THRESHOLD_WARN-30}" "${UPS_THRESHOLD_CRIT-10}" "true" || has_errors=true; }
+    [[ "${ENABLE_NVME_CHECK:-false}" == "true" ]] && { check_threshold_pair "NVME_TEMP" "${NVME_TEMP_THRESHOLD_WARN-70}" "${NVME_TEMP_THRESHOLD_CRIT-80}" || has_errors=true; }
 
     # Proxmox VE thresholds
-    [[ "${ENABLE_PROXMOX_STORAGE:-false}" == "true" ]] && { check_threshold_pair "PROXMOX_STORAGE" "${PROXMOX_STORAGE_WARN:-85}" "${PROXMOX_STORAGE_CRIT:-95}" || has_errors=true; }
-    [[ "${ENABLE_PROXMOX_TASKS:-false}" == "true" ]] && { check_threshold_pair "PROXMOX_TASK" "${PROXMOX_TASK_WARN:-0}" "${PROXMOX_TASK_CRIT:-1}" || has_errors=true; }
+    [[ "${ENABLE_PROXMOX_STORAGE:-false}" == "true" ]] && { check_threshold_pair "PROXMOX_STORAGE" "${PROXMOX_STORAGE_WARN-85}" "${PROXMOX_STORAGE_CRIT-95}" || has_errors=true; }
+    [[ "${ENABLE_PROXMOX_TASKS:-false}" == "true" ]] && { check_threshold_pair "PROXMOX_TASK" "${PROXMOX_TASK_WARN-0}" "${PROXMOX_TASK_CRIT-1}" || has_errors=true; }
 
     # Validate SQLite size thresholds if database checks are enabled and SQLite paths are configured
     if [[ "${ENABLE_DATABASE_CHECKS:-false}" == "true" ]] && [[ -n "${DB_SQLITE_PATHS:-}" ]]; then
@@ -723,7 +733,7 @@ validate_startup_config() {
         log "ERROR" "FATAL: TELEGRAM_BOT_TOKEN is not configured — set it in ${ENV_FILE}"
         ok=false
     fi
-    if [[ -z "${TELEGRAM_CHAT_ID:-}" || "${TELEGRAM_CHAT_ID:-}" == "your-chat-id-here" ]]; then
+    if [[ -z "${TELEGRAM_CHAT_ID:-}" || "${TELEGRAM_CHAT_ID:-}" == "your-chat-id-here" || "${TELEGRAM_CHAT_ID:-}" == "your-chat-id" ]]; then
         log "ERROR" "FATAL: TELEGRAM_CHAT_ID is not configured — set it in ${ENV_FILE}"
         ok=false
     fi
@@ -6109,14 +6119,14 @@ run_validate() {
     
     # Check Telegram credentials
     echo "[Telegram Credentials]"
-    if [[ -z "${TELEGRAM_BOT_TOKEN:-}" || "$TELEGRAM_BOT_TOKEN" == "your-bot-token-here" ]]; then
+    if [[ -z "${TELEGRAM_BOT_TOKEN:-}" || "$TELEGRAM_BOT_TOKEN" == "your-bot-token-here" || "$TELEGRAM_BOT_TOKEN" == "your-bot-token" ]]; then
         echo "  FAIL: TELEGRAM_BOT_TOKEN is not set"
         errors=$((errors + 1))
     else
         echo "  OK:   TELEGRAM_BOT_TOKEN is set (${#TELEGRAM_BOT_TOKEN} chars)"
     fi
     
-    if [[ -z "${TELEGRAM_CHAT_ID:-}" || "$TELEGRAM_CHAT_ID" == "your-chat-id-here" ]]; then
+    if [[ -z "${TELEGRAM_CHAT_ID:-}" || "$TELEGRAM_CHAT_ID" == "your-chat-id-here" || "$TELEGRAM_CHAT_ID" == "your-chat-id" ]]; then
         echo "  FAIL: TELEGRAM_CHAT_ID is not set"
         errors=$((errors + 1))
     else
@@ -7172,13 +7182,16 @@ run_test() {
 # Designed for separate cron entry (e.g., daily at 9am)
 # ===========================================================================
 run_digest() {
+    # Respect the same startup gate as a normal run (#73)
+    if ! validate_startup_config; then
+        return 1
+    fi
     # Respect scheduled maintenance windows in digest mode too (#87)
     if is_in_maintenance_window; then
         log "INFO" "Scheduled maintenance window active — skipping digest"
         return 0
     fi
     log "INFO" "--- Digest run started ---"
-    validate_thresholds
     load_state
 
     # Digest reports all current states — bypass confirmation logic
@@ -7738,17 +7751,19 @@ send_telegram() {
 
     # Parse the response without requiring python3 (python3 is documented as
     # optional for Telegram; curl is the only required dependency, #63).
+    # Require a JSON object shape so a truncated/non-JSON body carrying the
+    # substring "ok": true is not mistaken for success.
+    local flat_response
+    flat_response=$(printf '%s' "$response" | tr -d '\r\n' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')
     local ok="False"
-    if printf '%s' "$response" | tr -d '\n' | grep -Eq '"ok"[[:space:]]*:[[:space:]]*true'; then
+    if [[ "$flat_response" =~ ^\{.*\}$ ]] && [[ "$flat_response" =~ \"ok\"[[:space:]]*:[[:space:]]*true ]]; then
         ok="True"
     fi
 
     if [[ "$ok" != "True" ]]; then
         # S2: Sanitize error output — never log raw API response (may contain token)
         local error_desc="Unknown error"
-        local flat_response
-        flat_response=$(printf '%s' "$response" | tr -d '\n')
-        if [[ "$flat_response" =~ \"description\"[[:space:]]*:[[:space:]]*\"([^\"]*)\" ]]; then
+        if [[ "$flat_response" =~ ^\{.*\}$ ]] && [[ "$flat_response" =~ \"description\"[[:space:]]*:[[:space:]]*\"([^\"]*)\" ]]; then
             error_desc="${BASH_REMATCH[1]}"
         elif [[ -n "$flat_response" ]]; then
             error_desc="Non-JSON response or connection error"
@@ -7810,15 +7825,15 @@ main() {
             ;;
     esac
     
+    # Refuse to start with invalid required configuration (#73)
+    if ! validate_startup_config; then
+        exit 1
+    fi
+
     # Check scheduled maintenance windows
     if is_in_maintenance_window; then
         log "INFO" "Scheduled maintenance window active — skipping"
         exit 0
-    fi
-
-    # Refuse to start with invalid required configuration (#73)
-    if ! validate_startup_config; then
-        exit 1
     fi
 
     log "INFO" "--- Monitor run started ---"

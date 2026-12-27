@@ -8216,6 +8216,283 @@ test_regression_check_sites_ssrf_guard() {
     rm -f "$fn_file" "$marker" "$capture"
 }
 
+test_regression_telegram_response_parser() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
+    echo ""
+    echo "Testing Telegram response parsing without python3 (#63)..."
+
+    local fn_file log_out
+    fn_file=$(mktemp)
+    log_out=$(mktemp)
+    awk '/^send_telegram\(\) \{/{f=1} f{print} f&&/^\}$/{exit}' "${SCRIPT_DIR}/telemon.sh" > "$fn_file"
+
+    python3() { return 127; }
+    log() { echo "$*" >> "$LOG_OUT"; }
+    curl() { printf '%s' "$MOCK_RESPONSE"; return 0; }
+    TELEGRAM_BOT_TOKEN='123:ABC'
+    TELEGRAM_CHAT_ID='42'
+    LOG_OUT="$log_out"
+
+    # shellcheck disable=SC1090
+    source "$fn_file"
+
+    MOCK_RESPONSE='{"ok": true, "result": {}}'
+    send_telegram "hello"
+    assert_eq "0" "$?" "telegram parser: ok:true succeeds without python3"
+
+    MOCK_RESPONSE='{"ok": false, "description": "Bad Request: chat not found"}'
+    : > "$log_out"
+    send_telegram "hello" || true
+    grep -q 'Telegram send failed: Bad Request: chat not found' "$log_out"
+    assert_true "telegram parser: ok:false returns failure with description"
+
+    MOCK_RESPONSE='{"ok": true'
+    send_telegram "hello"
+    assert_eq "1" "$?" "telegram parser: truncated JSON is a failure"
+
+    MOCK_RESPONSE='garbage "ok": true'
+    send_telegram "hello"
+    assert_eq "1" "$?" "telegram parser: non-JSON body is a failure"
+
+    unset TELEGRAM_BOT_TOKEN TELEGRAM_CHAT_ID LOG_OUT MOCK_RESPONSE
+    unset -f python3 log curl send_telegram
+    rm -f "$fn_file" "$log_out"
+}
+
+test_regression_install_parse_arguments() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
+    echo ""
+    echo "Testing install.sh parse_arguments with TELEMON_YES unset (#57)..."
+
+    local fn_file rc
+    fn_file=$(mktemp)
+    awk '/^parse_arguments\(\) \{/{f=1} f{print} f&&/^\}$/{exit}' "${SCRIPT_DIR}/install.sh" > "$fn_file"
+
+    log_warn() { :; }
+    INSTALL_DIR="/tmp/default-install"
+    DEFAULT_INSTALL_DIR="/tmp/default-install"
+    SILENT_MODE=false SYSTEMD_MODE=false YES_MODE=false
+
+    # shellcheck disable=SC1090
+    source "$fn_file"
+
+    unset TELEMON_YES TELEMON_SILENT TELEMON_SYSTEMD
+    parse_arguments --silent
+    rc=$?
+    assert_eq "0" "$rc" "install parse: returns 0 with TELEMON_YES unset"
+    assert_eq "false" "$YES_MODE" "install parse: YES_MODE stays false when unset"
+
+    YES_MODE=false
+    TELEMON_YES=true parse_arguments --silent
+    assert_eq "true" "$YES_MODE" "install parse: TELEMON_YES=true turns YES_MODE on"
+
+    YES_MODE=false
+    parse_arguments --yes
+    assert_eq "true" "$YES_MODE" "install parse: --yes turns YES_MODE on"
+
+    unset TELEMON_YES TELEMON_SILENT TELEMON_SYSTEMD
+    unset -f log_warn parse_arguments
+    rm -f "$fn_file"
+}
+
+test_regression_set_env_value_escaping() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
+    echo ""
+    echo "Testing install.sh set_env_value escaping (#93)..."
+
+    local fn_file dir env_file marker
+    fn_file=$(mktemp)
+    dir=$(mktemp -d)
+    env_file="${dir}/.env"
+    marker="${dir}/pwned"
+    awk '/^set_env_value\(\) \{/{f=1} f{print} f&&/^\}$/{exit}' "${SCRIPT_DIR}/install.sh" > "$fn_file"
+    log_error() { :; }
+    # shellcheck disable=SC1090
+    source "$fn_file"
+
+    printf 'SERVER_LABEL="old"
+OTHER="keep"
+' > "$env_file"
+    local payload
+    payload='$(touch '"$marker"')'
+    set_env_value "$env_file" "SERVER_LABEL" "$payload"
+    set_env_value "$env_file" "NEW_KEY" "$payload"
+    # shellcheck disable=SC1090
+    source "$env_file"
+    [[ "$SERVER_LABEL" == "$payload" && "$NEW_KEY" == "$payload" ]]
+    assert_true "set_env_value: command substitution stored as literal value"
+    [[ "$OTHER" == "keep" ]]
+    assert_true "set_env_value: unrelated keys preserved"
+    [[ ! -e "$marker" ]]
+    assert_true "set_env_value: sourcing the file executes nothing"
+
+    unset SERVER_LABEL NEW_KEY OTHER
+    unset -f log_error set_env_value
+    rm -rf "$dir" "$fn_file"
+}
+
+test_regression_action_pin_flow_style() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
+    echo ""
+    echo "Testing action pinning gate on flow style and branch refs (#95)..."
+
+    local dir out rc
+    dir=$(mktemp -d)
+
+    printf '%s\n' '- {uses: evil/action@v1}' > "${dir}/flow.yml"
+    out=$(bash "${SCRIPT_DIR}/scripts/check-actions-pinned.sh" "$dir" 2>&1)
+    rc=$?
+    assert_eq "1" "$rc" "actions-pinned: flow-style unpinned action rejected"
+
+    printf '%s\n' '- uses: actions/checkout@main' > "${dir}/flow.yml"
+    out=$(bash "${SCRIPT_DIR}/scripts/check-actions-pinned.sh" "$dir" 2>&1)
+    rc=$?
+    assert_eq "1" "$rc" "actions-pinned: actions branch ref rejected"
+
+    printf '%s\n' '- uses : evil/action@v1' > "${dir}/flow.yml"
+    out=$(bash "${SCRIPT_DIR}/scripts/check-actions-pinned.sh" "$dir" 2>&1)
+    rc=$?
+    assert_eq "1" "$rc" "actions-pinned: whitespace before colon is parsed"
+
+    printf '%s\n' '"uses": evil/action@v1' > "${dir}/flow.yml"
+    out=$(bash "${SCRIPT_DIR}/scripts/check-actions-pinned.sh" "$dir" 2>&1)
+    rc=$?
+    assert_eq "1" "$rc" "actions-pinned: quoted uses key is parsed"
+
+    printf '%s\n' 'run: echo "uses: evil/action@v1"' > "${dir}/flow.yml"
+    out=$(bash "${SCRIPT_DIR}/scripts/check-actions-pinned.sh" "$dir" 2>&1)
+    rc=$?
+    assert_eq "0" "$rc" "actions-pinned: run value text is not a uses reference"
+
+    printf '%s\n' '- uses: actions/checkout@v5' > "${dir}/flow.yml"
+    out=$(bash "${SCRIPT_DIR}/scripts/check-actions-pinned.sh" "$dir" 2>&1)
+    rc=$?
+    assert_eq "0" "$rc" "actions-pinned: pinned major tag passes"
+
+    rm -rf "$dir"
+}
+
+test_regression_startup_validation_gate() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
+    echo ""
+    echo "Testing startup validation gate (#73)..."
+
+    local work out rc
+    work=$(mktemp -d)
+    mkdir -p "$work/lib"
+    cp "${SCRIPT_DIR}/telemon.sh" "${SCRIPT_DIR}/lib/common.sh" "$work/" 2>/dev/null || cp "${SCRIPT_DIR}/lib/common.sh" "$work/lib/"
+    mv "$work/common.sh" "$work/lib/common.sh" 2>/dev/null || true
+    cp "${SCRIPT_DIR}/.env.example" "$work/.env"
+    sed -i -E 's/^(ENABLE_[A-Z0-9_]+)=.*/\1=false/' "$work/.env"
+    sed -i -E 's/^TELEGRAM_BOT_TOKEN=.*/TELEGRAM_BOT_TOKEN="111:AAA"/; s/^TELEGRAM_CHAT_ID=.*/TELEGRAM_CHAT_ID="42"/' "$work/.env"
+    chmod 600 "$work/.env"
+
+    # Malformed threshold: --validate FAILs and normal run refuses to start
+    sed -i -E 's/^CPU_THRESHOLD_WARN=.*/CPU_THRESHOLD_WARN=70%/; s/^CPU_THRESHOLD_CRIT=.*/CPU_THRESHOLD_CRIT=80%/' "$work/.env"
+    out=$(cd "$work" && timeout 20 bash telemon.sh --validate 2>&1); rc=$?
+    [[ "$rc" -ne 0 && "$out" == *"STATUS: FAIL"* ]]
+    assert_true "startup gate: --validate fails on malformed threshold"
+    out=$(cd "$work" && timeout 20 bash telemon.sh 2>&1); rc=$?
+    [[ "$rc" -ne 0 && "$out" != *"--- Monitor run started ---"* ]]
+    assert_true "startup gate: normal run refuses malformed threshold"
+
+    # Missing credentials: normal run refuses
+    sed -i -E 's/^CPU_THRESHOLD_WARN=.*/CPU_THRESHOLD_WARN=70/; s/^CPU_THRESHOLD_CRIT=.*/CPU_THRESHOLD_CRIT=80/' "$work/.env"
+    sed -i -E '/^TELEGRAM_BOT_TOKEN=/d; /^TELEGRAM_CHAT_ID=/d' "$work/.env"
+    out=$(cd "$work" && timeout 20 bash telemon.sh 2>&1); rc=$?
+    [[ "$rc" -ne 0 && "$out" == *"TELEGRAM_BOT_TOKEN"* ]]
+    assert_true "startup gate: normal run refuses missing credentials"
+
+    # Wrong-typed ODBC flag is reported by --validate
+    sed -i -E 's/^ENABLE_ODBC_CHECKS=.*/ENABLE_ODBC_CHECKS=yes/' "$work/.env"
+    out=$(cd "$work" && timeout 20 bash telemon.sh --validate 2>&1) || true
+    [[ "$out" == *"ENABLE_ODBC_CHECKS='yes'"* ]]
+    assert_true "startup gate: --validate reports non-boolean ENABLE_ODBC_CHECKS"
+
+    rm -rf "$work"
+}
+
+test_regression_env_data_validation() {
+    # Restore shared helpers a previous test may have unset or overridden (#89)
+    local _restore_fn
+    for _restore_fn in log load_telemon_env get_telemon_version portable_stat _cmd_exists sanitize_state_key html_escape strip_html_for_plain_text parse_heartbeat_line get_state_file_variants portable_sha256 is_valid_service_name is_valid_hostname is_safe_path is_path_in_allowed_dirs is_valid_email normalize_host normalize_port _ipv4_component_dec canonical_ipv4 internal_ipv4 expand_ipv6 is_internal_ip require_file require_command validate_numeric validate_numeric_or_default is_valid_number make_state_key validate_env_data_file safe_atomic_mv safe_write_state_file save_state linear_regression; do
+        unset -f "$_restore_fn" 2>/dev/null || true
+    done
+    # shellcheck source=../lib/common.sh
+    source "${SCRIPT_DIR}/lib/common.sh" 2>/dev/null || true
+    echo ""
+    echo "Testing .env data-only validation and safe restore (#94)..."
+
+    local dir rc out
+    dir=$(mktemp -d)
+
+    cp "${SCRIPT_DIR}/.env.example" "${dir}/good.env"
+    validate_env_data_file "${dir}/good.env"
+    assert_true "env validation: the shipped .env.example is valid"
+
+    printf 'STATE_FILE="${SCRIPT_DIR}/.telemon_state"  # comment\nENABLE_X=false # c\n' > "${dir}/good2.env"
+    validate_env_data_file "${dir}/good2.env"
+    assert_true "env validation: quotes, variable refs and inline comments accepted"
+
+    printf 'X="a"; touch /tmp/pwn; Y="b"\n' > "${dir}/bad1.env"
+    ! validate_env_data_file "${dir}/bad1.env"
+    assert_true "env validation: embedded quote and command rejected"
+
+    printf 'X=$(touch /tmp/pwn)\n' > "${dir}/bad2.env"
+    ! validate_env_data_file "${dir}/bad2.env"
+    assert_true "env validation: command substitution rejected"
+
+    printf 'touch /tmp/pwn\n' > "${dir}/bad3.env"
+    ! validate_env_data_file "${dir}/bad3.env"
+    assert_true "env validation: standalone command rejected"
+
+    # Restore integration: a malicious backup is refused and the live .env stays
+    mkdir -p "${dir}/app/lib" "${dir}/backup"
+    cp "${SCRIPT_DIR}/telemon-admin.sh" "${dir}/app/"
+    cp "${SCRIPT_DIR}/lib/common.sh" "${dir}/app/lib/"
+    printf '#!/usr/bin/env bash\ntrue\n' > "${dir}/app/telemon.sh"
+    printf 'TELEGRAM_BOT_TOKEN="111:AAA"\nTELEGRAM_CHAT_ID="42"\n' > "${dir}/app/.env"
+    cp "${dir}/app/.env" "${dir}/live.before"
+    printf 'TELEGRAM_BOT_TOKEN="111:AAA"\ntouch %s/pwned\n' "$dir" > "${dir}/backup/.env"
+    out=$(cd "${dir}/app" && printf 'y\n' | timeout 10 bash telemon-admin.sh restore "${dir}/backup" 2>&1); rc=$?
+    [[ "$rc" -ne 0 ]]
+    assert_true "env validation: restore refuses a backup .env with a command"
+    cmp -s "${dir}/app/.env" "${dir}/live.before"
+    assert_true "env validation: refused restore leaves the live .env unchanged"
+
+    rm -rf "$dir"
+}
+
 main() {
     echo "============================================="
     echo " Telemon Test Suite"
@@ -8335,6 +8612,12 @@ main() {
     test_regression_lock_stale_age_boundary
     test_regression_validate_env_security_functional
     test_regression_check_sites_ssrf_guard
+    test_regression_telegram_response_parser
+    test_regression_install_parse_arguments
+    test_regression_set_env_value_escaping
+    test_regression_action_pin_flow_style
+    test_regression_startup_validation_gate
+    test_regression_env_data_validation
 
     # Summary
     echo ""
