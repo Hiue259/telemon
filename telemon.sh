@@ -6133,7 +6133,7 @@ run_validate() {
         ENABLE_PROXMOX_CLUSTER ENABLE_PROXMOX_TASKS \
         ENABLE_FLEET_CHECK ENABLE_HEARTBEAT ENABLE_PROMETHEUS_EXPORT \
         ENABLE_JSON_STATUS ENABLE_PREDICTIVE_ALERTS ENABLE_DRIFT_DETECTION \
-        ENABLE_PLUGINS ENABLE_DATABASE_CHECKS ENABLE_DNS_RECORD_CHECK \
+        ENABLE_PLUGINS ENABLE_DATABASE_CHECKS ENABLE_ODBC_CHECKS ENABLE_DNS_RECORD_CHECK \
         ENABLE_AUDIT_LOGGING; do
         local val="${!enable_var:-}"
         if [[ -n "$val" && "$val" != "true" && "$val" != "false" ]]; then
@@ -6561,39 +6561,39 @@ run_validate() {
             fi
         fi
         
-        # Validate ODBC configuration
-        if [[ "${ENABLE_ODBC_CHECKS:-false}" == "true" ]]; then
-            echo "  ON:   ODBC_CHECKS"
-            enabled=$((enabled + 1))
-            if [[ -z "${ODBC_CONNECTIONS:-}" ]]; then
-                echo "  WARN: ODBC_CHECKS enabled but ODBC_CONNECTIONS is empty"
-                warnings=$((warnings + 1))
-            else
-                if ! command -v isql &>/dev/null; then
-                    echo "  WARN: ODBC_CHECKS enabled but isql not found (install unixodbc)"
-                    warnings=$((warnings + 1))
-                fi
-                # Validate each ODBC connection
-                for conn_name in $ODBC_CONNECTIONS; do
-                    if ! is_valid_service_name "$conn_name"; then
-                        echo "  WARN: Invalid ODBC connection name '${conn_name}' (alphanumeric, underscore, hyphen, dot only)"
-                        warnings=$((warnings + 1))
-                        continue
-                    fi
-                    local dsn_var="ODBC_${conn_name}_DSN"
-                    local driver_var="ODBC_${conn_name}_DRIVER"
-                    local server_var="ODBC_${conn_name}_SERVER"
-                    if [[ -z "${!dsn_var:-}" && ( -z "${!driver_var:-}" || -z "${!server_var:-}" ) ]]; then
-                        echo "  WARN: ODBC connection '${conn_name}' needs ODBC_${conn_name}_DSN or (ODBC_${conn_name}_DRIVER + ODBC_${conn_name}_SERVER)"
-                        warnings=$((warnings + 1))
-                    fi
-                done
-            fi
-        else
-            echo "  OFF:  ODBC_CHECKS"
-        fi
     else
         echo "  OFF:  DATABASE_CHECKS"
+    fi
+
+    # ODBC checks are independent of ENABLE_DATABASE_CHECKS (#67)
+    if [[ "${ENABLE_ODBC_CHECKS:-false}" == "true" ]]; then
+        echo "  ON:   ODBC_CHECKS"
+        enabled=$((enabled + 1))
+        if [[ -z "${ODBC_CONNECTIONS:-}" ]]; then
+            echo "  WARN: ODBC_CHECKS enabled but ODBC_CONNECTIONS is empty"
+            warnings=$((warnings + 1))
+        else
+            if ! command -v isql &>/dev/null; then
+                echo "  WARN: ODBC_CHECKS enabled but isql not found (install unixodbc)"
+                warnings=$((warnings + 1))
+            fi
+            for conn_name in $ODBC_CONNECTIONS; do
+                if ! is_valid_service_name "$conn_name"; then
+                    echo "  WARN: Invalid ODBC connection name '${conn_name}' (alphanumeric, underscore, hyphen, dot only)"
+                    warnings=$((warnings + 1))
+                    continue
+                fi
+                local dsn_var="ODBC_${conn_name}_DSN"
+                local driver_var="ODBC_${conn_name}_DRIVER"
+                local server_var="ODBC_${conn_name}_SERVER"
+                if [[ -z "${!dsn_var:-}" && ( -z "${!driver_var:-}" || -z "${!server_var:-}" ) ]]; then
+                    echo "  WARN: ODBC connection '${conn_name}' needs ODBC_${conn_name}_DSN or (ODBC_${conn_name}_DRIVER + ODBC_${conn_name}_SERVER)"
+                    warnings=$((warnings + 1))
+                fi
+            done
+        fi
+    else
+        echo "  OFF:  ODBC_CHECKS"
     fi
 
     # DNS Record check validation
